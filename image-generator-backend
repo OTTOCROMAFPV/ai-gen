@@ -1,0 +1,77 @@
+git init
+git add .
+git commit -m "Initial commit"
+git branch -M main
+git remote add origin https://github.com/tuo-username/image-generator-backend.git
+git push -u origin main
+
+
+project/
+│
+├── backend/               # Backend API con Flask
+│   ├── app.py             # File principale del server Flask
+│   ├── requirements.txt   # Librerie Python necessarie
+│
+├── frontend/              # Frontend React
+│   ├── src/
+│   ├── public/
+│   ├── package.json       # Dipendenze del frontend
+│
+└── models/                # Modelli AI o script per integrazione AI
+    ├── model.py           # Integrazione con Stable Diffusion o altro
+
+
+
+from flask import Flask, request, jsonify
+from model import generate_image  # Importa funzione per generare immagini
+from flask_cors import CORS
+
+app = Flask(__name__)
+CORS(app)  # Permette richieste dal frontend
+
+@app.route('/generate', methods=['POST'])
+def generate():
+    data = request.json
+    prompt = data.get('prompt', '')  # Ottieni input testuale
+    if not prompt:
+        return jsonify({"error": "Prompt is required"}), 400
+    
+    try:
+        # Genera immagine usando il modello AI
+        image_path = generate_image(prompt)
+        return jsonify({"image_url": image_path})
+    except Exception as e:
+        return jsonify({"error": str(e)}), 500
+
+if __name__ == '__main__':
+    app.run(debug=True)
+
+
+
+
+
+
+import os
+from diffusers import StableDiffusionPipeline
+
+# Configura il modello di generazione
+pipeline = StableDiffusionPipeline.from_pretrained("CompVis/stable-diffusion-v1-4")
+pipeline.to("cuda")  # Usa GPU per velocizzare
+
+def generate_image(prompt):
+    # Genera immagine e salva su disco
+    image = pipeline(prompt).images[0]
+    image_path = f"generated_images/{prompt.replace(' ', '_')}.png"
+    os.makedirs("generated_images", exist_ok=True)
+    image.save(image_path)
+    return image_path
+
+
+
+
+
+flask
+flask-cors
+torch
+diffusers
+transformers
