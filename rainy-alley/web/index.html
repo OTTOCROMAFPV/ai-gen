@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vicolo dopo la pioggia — luci</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <div id="cctv-osd" hidden>
+        <span class="rec">● REC</span>
+        <span>CAM 03 · VICOLO</span>
+        <span id="cctv-clock"></span>
+      </div>
+    </div>
+    <aside id="panel" hidden></aside>
+    <div id="cursor" hidden>
+      <svg width="22" height="28" viewBox="0 0 22 28"><path d="M1 1 L1 22 L6.5 17 L10.5 26 L14 24.5 L10 15.8 L17.5 15.8 Z" fill="#fff" stroke="#111" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    </div>
+    <div id="status">Caricamento…</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

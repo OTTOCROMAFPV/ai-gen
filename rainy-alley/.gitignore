@@ -1,0 +1,7 @@
+node_modules/
+web/dist/
+web/verify-out/
+web/public/scene/
+preprocess/input/
+__pycache__/
+*.mp4
