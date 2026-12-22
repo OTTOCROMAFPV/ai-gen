@@ -215,9 +215,9 @@ def camera(meta):
     s = bpy.context.scene; cam = bpy.data.objects.new("camera", bpy.data.cameras.new("camera")); s.collection.objects.link(cam); s.camera = cam
     cam.data.lens = 34; cam.data.clip_end = 1000; cam.data.clip_start = .1
     for f in range(M.FRAMES + 1):
-        u = f / M.FRAMES; e = M.smooth(0, M.FRAMES, f); az = math.radians(80 + 9 * u); d = 31 - 5.0 * M.smooth(0, M.POP, f) + 8.5 * M.smooth(M.POP - 4, M.POP + 34, f)
+        u = f / M.FRAMES; e = M.smooth(0, M.FRAMES, f); az = math.radians(80 + 9 * u); d = 31 - 5.0 * M.smooth(0, M.POP, f) + 9.5 * M.smooth(M.POP - 6, M.POP + 15, f)
         p = Vector((d * math.cos(az), d * math.sin(az), 15.5 - .5 * e))
-        tgt = Vector((0, 0, 11.6 - 1.7 * M.smooth(6, 72, f) + 2.2 * M.smooth(M.POP - 1, M.POP + 26, f)))
+        tgt = Vector((0, 0, 11.6 - 1.7 * M.smooth(6, 72, f) + 3.0 * M.smooth(M.POP - 2, M.POP + 13, f)))
         k = .06 * math.exp(-max(0, f - M.POP) / 9) * (f >= M.POP) + .012 * M.smooth(M.SEATED, M.POP, f) * (f < M.POP) + .003
         tgt += Vector((k * math.sin(f * 1.9), 0, k * math.cos(f * 2.5)))
         cam.location = p; cam.rotation_euler = (tgt - p).to_track_quat("-Z", "Y").to_euler()
