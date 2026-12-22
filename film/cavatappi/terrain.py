@@ -67,12 +67,13 @@ class Height:
         h2 = np.where(h > 2470, 2470 + 529 * (0.55 * sstep(0, .75, t) + 0.45 * t), h)
         h = h + (h2 - h) * tow
         steep = np.clip(sstep(.45, 1.1, g) + tow * sstep(2480, 2560, h) * .8, 0, 1)
-        flute = fbm(x * 2.2, y * 2.2, 0, 5, ridged=True)
-        h = h + steep * (flute - .35) * 85 * (0.4 + 0.6 * near)
+        flute = .6 * fbm(x * 1.05, y * 1.05, 0, 4, ridged=True) + .4 * fbm(x * 2.6 + 5, y * 2.6, 3, 3)
+        h = h + steep * (flute - .2) * 95
+        h = h + (1 - near) * 130 * (fbm(x * .22, y * .22, 7, 6, ridged=True) - .3) * sstep(1500, 2100, h)
         # cenge orizzontali della dolomia
         p = 46 + 9 * noise(x * .3, y * .3, 5); q = h / p + .35 * noise(x * .8, y * .8, 2); fr = q - np.floor(q)
-        h = h + steep * p * .75 * (sstep(.25, .75, fr) - fr)
-        h = h + (1 - steep) * 7 * fbm(x * 1.6, y * 1.6, 4, 6) + steep * 9 * fbm(x * 9, y * 9, 1, 3) * near
+        h = h + steep * p * .9 * (sstep(.25, .75, fr) - fr)
+        h = h + (1 - steep) * 7 * fbm(x * 1.6, y * 1.6, 4, 6) + steep * 4 * fbm(x * 7, y * 7, 1, 3) * near
         return (h - 2000) / 100, steep
 
 def rim(th):

@@ -19,6 +19,12 @@ def dem_tile(a):
     i = np.asarray(Image.open(io.BytesIO(urllib.request.urlopen(url, timeout=40).read())).convert("RGB")).astype(float)
     return i[..., 0] * 256 + i[..., 1] + i[..., 2] / 256 - 32768
 
+def sky():
+    """Cielo HDRI CC0 di Poly Haven."""
+    url = "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/8k/kloppenheim_06_puresky_8k.hdr"
+    with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"}), timeout=120) as r:
+        (D / "sky.hdr").write_bytes(r.read())
+
 def dem():
     for z, r in ((14, 2), (12, 3)):
         cx, cy = tile_xy(z); x0, y0 = int(cx) - r, int(cy) - r; n = 2 * r + 1
@@ -43,4 +49,4 @@ def satellite(half=1200):
 
 if __name__ == "__main__":
     D.mkdir(exist_ok=True)
-    dem(); np.savez_compressed(D / "sat.npz", rgb=satellite())
+    sky(); dem(); np.savez_compressed(D / "sat.npz", rgb=satellite())

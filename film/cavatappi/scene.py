@@ -5,6 +5,8 @@ import bpy, numpy as np
 from mathutils import Vector
 import motion as M, terrain as T
 
+SUN_AZ, SUN_EL = 18, 15  # gradi: 0 = est, 90 = nord (verso camera)
+HAZE = [.6, .62, .68]
 HERE = Path(__file__).parent; OUT = HERE / "out"
 
 # ---------- nodi ----------
@@ -35,7 +37,7 @@ class N:
             cam = s("ShaderNodeLightPath").outputs["Is Camera Ray"]
             f = s.math("SUBTRACT", 1.0, s.math("EXPONENT", s.math("MULTIPLY", s.math("MAXIMUM", s.math("SUBTRACT", d, 18.0), 0.0), -1 / 120)))
             f = s.math("MULTIPLY", s.math("MULTIPLY", f, .93), cam)
-            e = s("ShaderNodeEmission", {"Color": (.60, .62, .68, 1), "Strength": .60}).outputs[0]
+            e = s("ShaderNodeEmission", {"Color": (*HAZE, 1), "Strength": 1.0}).outputs[0]
             sh = s("ShaderNodeMixShader", {0: f, 1: sh, 2: e}).outputs[0]
         s("ShaderNodeOutputMaterial", {"Surface": sh})
 
@@ -50,7 +52,7 @@ def sat_image():
     d = d * (1 - k) + np.array([.30, .275, .235]) * k
     veg = 1 - T.sstep(.05, .15, lum); d = d * (1 + veg[..., None] * np.array([.9, .75, .5]))
     im = bpy.data.images.new("sat", n, n, float_buffer=True); im.colorspace_settings.name = "Linear Rec.709"
-    px = np.ones((n, n, 4), np.float32); px[..., :3] = np.clip(d, 0, .62)[::-1]
+    px = np.ones((n, n, 4), np.float32); px[..., :3] = np.clip(d * .8, 0, .44)[::-1]
     im.pixels.foreach_set(px.ravel()); im.pack(); return im
 
 def mat_rock(name, img=None, cracks=False):
@@ -69,7 +71,7 @@ def mat_rock(name, img=None, cracks=False):
         s = n("ShaderNodeTexImage", {"Vector": jit}, image=img, interpolation="Cubic").outputs[0]
         fine = n("ShaderNodeMapRange", {"Value": n.noise(P, 14, 9, .68), "From Min": .3, "From Max": .7, "To Min": .45, "To Max": 1.55}).outputs[0]
         s = n.mix(1.0, s, n("ShaderNodeCombineColor", {0: fine, 1: fine, 2: fine}).outputs[0], "MULTIPLY")
-        c = n.mix(n.ramp(n("ShaderNodeAttribute", attribute_name="steep").outputs[2], .25, .6), s, c)
+        c = n.mix(n.ramp(n("ShaderNodeAttribute", attribute_name="steep").outputs[2], .25, .6), s, n.mix(n.math("MULTIPLY", n.ramp(n("ShaderNodeCameraData").outputs["View Distance"], 40, 90), .45), c, s))
     if cracks:
         pr = n("ShaderNodeValue"); pr.name = "crack"
         a = n("ShaderNodeAttribute", attribute_name="crack").outputs[2]; r = n("ShaderNodeAttribute", attribute_name="crack_r").outputs[2]
@@ -96,7 +98,7 @@ def mat_wood():
     q = n("ShaderNodeMapping", {"Vector": P, "Scale": (.16, 1, 1)}).outputs[0]
     rings = n("ShaderNodeTexWave", {"Vector": q, "Scale": 2.2, "Distortion": 5.0, "Detail": 4.0, "Detail Scale": 1.6}, bands_direction="Z").outputs[1]
     g = n.noise(n("ShaderNodeMapping", {"Vector": P, "Scale": (.5, 14, 14)}).outputs[0], 2.5, 6)
-    c = n.mix(n.ramp(rings, .1, .95), rgb(.075, .026, .010), rgb(.27, .105, .036)); c = n.mix(n.math("MULTIPLY", n.ramp(g, .5, .7), .6), c, rgb(.04, .014, .006))
+    c = n.mix(n.ramp(rings, .1, .95), rgb(.13, .046, .017), rgb(.25, .095, .034)); c = n.mix(n.math("MULTIPLY", n.ramp(g, .5, .7), .6), c, rgb(.04, .014, .006))
     b = n("ShaderNodeBump", {"Height": g, "Strength": .12, "Distance": .04}).outputs[0]
     n.out(n("ShaderNodeBsdfPrincipled", {"Base Color": c, "Roughness": .42, "Coat Weight": .7, "Coat Roughness": .12, "Normal": b}).outputs[0]); return m
 
@@ -206,7 +208,7 @@ def dust():
     t = n("ShaderNodeValue"); t.outputs[0].default_value = 0; t.outputs[0].keyframe_insert("default_value", frame=0); t.outputs[0].default_value = 2.2; t.outputs[0].keyframe_insert("default_value", frame=M.FRAMES)
     nz = n("ShaderNodeTexNoise", {"Vector": P, "W": t.outputs[0], "Scale": 1.5, "Detail": 6.0, "Roughness": .62}, noise_dimensions="4D").outputs[0]
     k = n.math("MULTIPLY", n.math("POWER", a, .8), n.math("MULTIPLY", n.ramp(nz, .38, .68), 9.0))
-    vol = n("ShaderNodeVolumePrincipled", {"Color": rgb(.80, .70, .58), "Density": k, "Density Attribute": "", "Anisotropy": .25}).outputs[0]
+    vol = n("ShaderNodeVolumePrincipled", {"Color": rgb(.88, .79, .67), "Density": k, "Density Attribute": "", "Anisotropy": .25}).outputs[0]
     n("ShaderNodeOutputMaterial", {"Volume": vol}); v.materials.append(m)
 
 def camera(meta):
@@ -221,21 +223,29 @@ def camera(meta):
         cam.location = p; cam.rotation_euler = (tgt - p).to_track_quat("-Z", "Y").to_euler()
         cam.keyframe_insert("location", frame=f); cam.keyframe_insert("rotation_euler", frame=f)
 
-def world(sun_az=18, sun_el=16):
-    """sun_az: gradi dalla direzione est, antiorario (nord=90)."""
-    w = bpy.data.worlds.new("cielo"); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear()
-    sky = t.nodes.new("ShaderNodeTexSky"); sky.sky_type = "MULTIPLE_SCATTERING"; sky.sun_disc = False; sky.sun_elevation = math.radians(sun_el)
-    sky.sun_rotation = math.radians(90 - sun_az); sky.altitude = 2300
-    bg = t.nodes.new("ShaderNodeBackground"); bg.inputs[1].default_value = .085; o = t.nodes.new("ShaderNodeOutputWorld")
-    t.links.new(sky.outputs[0], bg.inputs[0]); t.links.new(bg.outputs[0], o.inputs[0])
-    l = bpy.data.lights.new("sole", "SUN"); l.energy = 5.6; l.angle = math.radians(.6); l.color = (1, .74, .50)
-    s = bpy.data.objects.new("sole", l); bpy.context.collection.objects.link(s); a, e = math.radians(sun_az), math.radians(sun_el)
+def world(level=.30):
+    """Cielo HDRI ruotato perche' il suo sole coincida con la luce solare; ne ricava il colore della foschia."""
+    im = bpy.data.images.load(str(HERE / "data/sky.hdr")); W, Hh = im.size; px = np.empty(W * Hh * 4, np.float32); im.pixels.foreach_get(px)
+    px = px.reshape(Hh, W, 4)[..., :3]; small = px[::4, ::4]; lum = small.mean(2); us = lum[lum.shape[0] // 2:].max(0); k = 41
+    us = np.convolve(np.r_[us[-k:], us, us[:k]], np.ones(k) / k, "same")[k:-k].argmax() / small.shape[1]
+    ths = -(us - .5) * 2 * math.pi; up = np.minimum(small[small.shape[0] // 2:], 4); st = level / up.mean()
+    uv = (.5 - (ths + math.radians(265 - SUN_AZ)) / (2 * math.pi)) % 1; w = small.shape[1]
+    cols = (np.arange(int((uv - .07) * w), int((uv + .07) * w)) % w); rows = slice(int(small.shape[0] * .505), int(small.shape[0] * .53))
+    HAZE[:] = [float(v) for v in small[rows][:, cols].reshape(-1, 3).mean(0) * st]
+    print("cielo: sole u", round(float(us), 3), "forza", round(float(st), 3), "foschia", [round(h, 3) for h in HAZE])
+    w = bpy.data.worlds.new("cielo"); bpy.context.scene.world = w; w.use_nodes = True; t = w.node_tree; t.nodes.clear(); n = t.nodes.new
+    co, mp, en, bg, o = n("ShaderNodeTexCoord"), n("ShaderNodeMapping"), n("ShaderNodeTexEnvironment"), n("ShaderNodeBackground"), n("ShaderNodeOutputWorld")
+    mp.inputs["Rotation"].default_value[2] = ths - math.radians(SUN_AZ); en.image = im; bg.inputs[1].default_value = float(st); im.pack()
+    cl = n("ShaderNodeVectorMath"); cl.operation = "MINIMUM"; cl.inputs[1].default_value = (6, 6, 6)  # il sole lo fa la lampada
+    for a, b in ((co.outputs["Generated"], mp.inputs[0]), (mp.outputs[0], en.inputs[0]), (en.outputs[0], cl.inputs[0]), (cl.outputs[0], bg.inputs[0]), (bg.outputs[0], o.inputs[0])): t.links.new(a, b)
+    l = bpy.data.lights.new("sole", "SUN"); l.energy = 8.2; l.angle = math.radians(.6); l.color = (1, .72, .46)
+    s = bpy.data.objects.new("sole", l); bpy.context.collection.objects.link(s); a, e = math.radians(SUN_AZ), math.radians(SUN_EL)
     s.rotation_euler = Vector((math.cos(a) * math.cos(e), math.sin(a) * math.cos(e), math.sin(e))).to_track_quat("Z", "Y").to_euler()
 
 def build(quality=1.0, with_rocks=True):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene
     s.render.fps = M.FPS; s.frame_start = 0; s.frame_end = M.FRAMES - 1
-    H = T.Height(); b = T.build(int(2600 * quality), int(950 * quality), H); meta = b.pop("meta"); img = sat_image()
+    world(); H = T.Height(); b = T.build(int(2600 * quality), int(950 * quality), H); meta = b.pop("meta"); img = sat_image()
     ground, inner = mat_rock("terreno", img, True), mat_rock("parete")
     ob = {k: mesh(k, v, f, ground if k in ("ground", "top") else inner, (("steep", st), ("crack", c), ("crack_r", r))) for k, (v, f, st, c, r) in b.items()}
     cork = bpy.data.objects.new("tappo_monte", None); s.collection.objects.link(cork)
@@ -246,7 +256,7 @@ def build(quality=1.0, with_rocks=True):
         scr.location = (tx, ty, meta["summit"] - M.penetration(f) + z); scr.rotation_euler = (0, 0, M.screw_angle(f) + .25)
         scr.keyframe_insert("location", frame=f); scr.keyframe_insert("rotation_euler", frame=f)
         val.default_value = M.crack(f); val.keyframe_insert("default_value", frame=f)
-    linear(cork); linear(scr); camera(meta); world()
+    linear(cork); linear(scr); camera(meta)
     dust()
     if with_rocks: meta["rocks"] = rocks(H, meta, inner)
     r = s.render; r.engine = "CYCLES"; r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .5
