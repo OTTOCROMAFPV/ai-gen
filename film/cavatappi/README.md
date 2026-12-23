@@ -23,3 +23,15 @@ Anteprima veloce: `--width 512 --samples 8 --fast --step 2`.
 ## Fonti
 Rilievi: AWS Terrain Tiles (Mapzen). Satellite: contiene dati Copernicus Sentinel 2023 modificati.
 Cielo: Poly Haven, CC0.
+
+## Telecamere attorno al soggetto
+
+`telecamere.py` aggiunge una larga che arriva sul cavatappi e due riprese che gli girano attorno, montate con i marcatori:
+
+```
+python telecamere.py out/cavatappi.blend out/cavatappi_giro.blend
+python render.py out/cavatappi_giro.blend --width 1280 --samples 48 --out out/giro_720p
+```
+
+Con la scena già aperta in Blender: Scripting > Open > `telecamere.py` > Run Script. Per un giro unico senza stacchi,
+togliere i marcatori e rendere attiva la camera `giro_unico`.
