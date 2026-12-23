@@ -8,7 +8,7 @@ T, NP = Z.T, Z.np_m
 HERE = Path(__file__).parent; OUT = HERE / "out"
 sys.path.append(str(HERE.parent / "cavatappi"))
 _s = importlib.util.spec_from_file_location("scene_base", HERE.parent / "cavatappi/scene.py"); B = importlib.util.module_from_spec(_s); _s.loader.exec_module(B)
-B.HERE = HERE; B.SUN_AZ, B.SUN_EL = 8, 21
+B.HERE = HERE; B.SUN_AZ, B.SUN_EL = 14, 29
 N, rgb, mesh = B.N, B.rgb, B.mesh
 
 # ---------- le formule di zipmath dentro i nodi ----------
@@ -200,14 +200,14 @@ def forest(G, H, K):
     for o in (mesh("baita", v, F, wood, smooth=False), mesh("tetto", r, R, roof, smooth=False)): o.location = (x, y, hz + .1); o.rotation_euler.z = .5
     return n, m
 
-def blocks(G, mat, count=330):
+def blocks(G, mat, count=520):
     g = np.random.default_rng(4); ks = []
     for k in range(6):
         bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=3, radius=1); o = bpy.context.object; me = o.data; v = np.empty(len(me.vertices) * 3, np.float32); me.vertices.foreach_get("co", v); v = v.reshape(-1, 3)
         for _ in range(8): d = g.normal(size=3); d /= np.linalg.norm(d); v -= np.clip(v @ d - g.uniform(.45, .8), 0, None)[:, None] * d
         me.vertices.foreach_set("co", v.ravel()); me.shade_flat(); me.materials.append(mat); ks.append(me); bpy.data.objects.remove(o)
     f0 = g.integers(14, 116, count); sd = g.choice([-1, 1], count); S = np.array([Z.slider(f) for f in f0]); s = np.clip(S - g.uniform(1, 9, count), .3, None); y = Z.Y0 + s
-    a = np.array([Z.opening(NP, *q) for q in zip(s, S, [Z.widen(f) for f in f0])]); x = Z.center(NP, y) + sd * (a + g.uniform(.3, 3.5, count)); sz = .05 + .30 * g.random(count) ** 3
+    a = np.array([Z.opening(NP, *q) for q in zip(s, S, [Z.widen(f) for f in f0])]); x = Z.center(NP, y) + sd * (a + g.uniform(.3, 3.5, count)); sz = .07 + .42 * g.random(count) ** 3
     P = np.c_[x, y, G.smooth(x, y) + sz]; Ve = np.c_[sd * g.uniform(.5, 3, count), g.uniform(2, 6, count), g.uniform(1, 4, count)]; path = np.repeat(P[None], Z.FRAMES + 1, 0); dt = 1 / 24
     for f in range(1, Z.FRAMES + 1):
         on = f > f0; Ve[on, 2] -= 7 * dt; P[on] += Ve[on] * dt; z0 = G.smooth(P[:, 0], P[:, 1]); gy = (G.smooth(P[:, 0], P[:, 1] + .3) - z0) / .3; hit = on & (P[:, 2] < z0 + sz * .5)
@@ -224,14 +224,14 @@ def powder():
     v = bpy.data.volumes.new("valanga"); v.filepath = str(d / "snow_0000.vdb"); v.is_sequence = True; v.frame_start = 0; v.frame_offset = -1; v.frame_duration = Z.FRAMES
     o = bpy.data.objects.new("valanga", v); bpy.context.scene.collection.objects.link(o); m = bpy.data.materials.new("polverosa"); n = N(m); P = n("ShaderNodeTexCoord").outputs["Object"]
     a = n("ShaderNodeAttribute", attribute_name="density").outputs[2]; nz = n.noise(P, 1.15, 7, .64)
-    k = n.math("MULTIPLY", n.math("POWER", a, .85), n.math("MULTIPLY", n.ramp(nz, .30, .60), 10.0)); em = n.math("MULTIPLY", k, .20)
+    k = n.math("MULTIPLY", n.math("POWER", a, .85), n.math("MULTIPLY", n.ramp(nz, .40, .55), 26.0)); em = n.math("MULTIPLY", k, .055)
     n("ShaderNodeOutputMaterial", {"Volume": n("ShaderNodeVolumePrincipled", {"Color": rgb(.97, .975, .985), "Density": k, "Density Attribute": "", "Anisotropy": 0.0, "Emission Color": rgb(.80, .87, 1.0), "Emission Strength": em}).outputs[0]}); v.materials.append(m)
 
 def camera():
     s = bpy.context.scene; c = bpy.data.objects.new("camera", bpy.data.cameras.new("camera")); s.collection.objects.link(c); s.camera = c; c.data.lens = 30; c.data.clip_end = 1000
     key = lambda a, b, k: Vector(a).lerp(Vector(b), k)
     for f in range(Z.FRAMES + 1):
-        k = float(T.sstep(4, 112, f)); p = key((6.5, 17, 19.5), (3.5, 47, 24), k); t = key((-.6, -4.5, 12.0), (.2, 7.5, 4.6), k)
+        k = float(T.sstep(4, 112, f)); p = key((6.5, 17, 19.5), (3.5, 47, 24), k); t = key((-.6, -4.5, 12.0), (.2, 8.6, 4.2), k)
         a = .035 * float(T.sstep(26, 60, f)) + .003; t += Vector((a * math.sin(f * 1.7), 0, a * math.cos(f * 2.3)))
         c.location = p; c.rotation_euler = (t - p).to_track_quat("-Z", "Y").to_euler(); c.keyframe_insert("location", frame=f); c.keyframe_insert("rotation_euler", frame=f)
 
@@ -248,7 +248,7 @@ def build(q=1.0):
         root.location = (x, y, h(y) + .05); root.rotation_euler = (math.atan2(h(y + e) - h(y - e), 2 * e), 0, -math.atan2(float(Z.center(NP, y + e) - Z.center(NP, y - e)), 2 * e)); pull.rotation_euler = (.10 + .42 * go + .05 * go * math.sin(f * .9), 0, .10 * math.sin(f * .33) * go)
         root.keyframe_insert("location", frame=f); root.keyframe_insert("rotation_euler", frame=f); pull.keyframe_insert("rotation_euler", frame=f)
     r = s.render; r.engine = "CYCLES"; r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .5; c = s.cycles; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.use_adaptive_sampling = True; c.adaptive_threshold = .04
-    c.max_bounces = 6; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.volume_bounces = 3; c.volume_step_rate = 2; c.caustics_reflective = c.caustics_refractive = False; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"
+    c.max_bounces = 6; c.diffuse_bounces = 2; c.glossy_bounces = 3; c.volume_bounces = 3; c.volume_step_rate = 2; c.caustics_reflective = c.caustics_refractive = False; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"; s.view_settings.exposure = -.3
     return n
 
 if __name__ == "__main__":
