@@ -68,12 +68,14 @@ class Height:
         h = h + (h2 - h) * tow
         steep = np.clip(sstep(.45, 1.1, g) + tow * sstep(2480, 2560, h) * .8, 0, 1)
         flute = .6 * fbm(x * 1.05, y * 1.05, 0, 4, ridged=True) + .4 * fbm(x * 2.6 + 5, y * 2.6, 3, 3)
-        h = h + steep * (flute - .2) * 95
+        h = h + steep * (flute - .2) * 80
         h = h + (1 - near) * 130 * (fbm(x * .22, y * .22, 7, 6, ridged=True) - .3) * sstep(1500, 2100, h)
-        # cenge orizzontali della dolomia
-        p = 46 + 9 * noise(x * .3, y * .3, 5); q = h / p + .35 * noise(x * .8, y * .8, 2); fr = q - np.floor(q)
-        h = h + steep * p * .9 * (sstep(.25, .75, fr) - fr)
-        h = h + (1 - steep) * 7 * fbm(x * 1.6, y * 1.6, 4, 6) + steep * 4 * fbm(x * 7, y * 7, 1, 3) * near
+        # cenge della dolomia: poche, di spessore variabile e interrotte, mai a scaglie regolari
+        for p, amp, k in ((104, .62, 2.0), (39, .38, 13.0)):
+            q = h / p + 1.1 * fbm(x * .35, y * .35, k, 3) + .30 * noise(x * 1.7, y * 1.7, k + 4); fr = q - np.floor(q)
+            broken = sstep(-.12, .30, fbm(x * .8 + k, y * .8, h / 210 + k, 3))
+            h = h + steep * broken * p * amp * (sstep(.2, .8, fr) - fr)
+        h = h + (1 - steep) * 7 * fbm(x * 1.6, y * 1.6, 4, 6) + steep * 11 * fbm(x * 4.3, y * 4.3, h / 60, 4) * near
         return (h - 2000) / 100, steep
 
 def rim(th):
