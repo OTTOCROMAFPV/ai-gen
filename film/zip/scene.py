@@ -225,7 +225,7 @@ def powder():
     v = bpy.data.volumes.new("valanga"); v.filepath = str(d / "snow_0000.vdb"); v.is_sequence = True; v.frame_start = 0; v.frame_offset = -1; v.frame_duration = Z.FRAMES
     o = bpy.data.objects.new("valanga", v); bpy.context.scene.collection.objects.link(o); m = bpy.data.materials.new("polverosa"); n = N(m); P = n("ShaderNodeTexCoord").outputs["Object"]
     a = n("ShaderNodeAttribute", attribute_name="density").outputs[2]; nz = n.noise(P, 1.15, 7, .64)
-    k = n.math("MULTIPLY", n.math("POWER", a, .85), n.math("MULTIPLY", n.ramp(nz, .40, .55), 26.0)); em = n.math("MULTIPLY", k, .055)
+    k = n.math("MULTIPLY", n.math("POWER", a, .85), n.math("MULTIPLY", n.ramp(nz, .40, .55), 26.0)); em = n.math("MULTIPLY", k, .10)
     n("ShaderNodeOutputMaterial", {"Volume": n("ShaderNodeVolumePrincipled", {"Color": rgb(.97, .975, .985), "Density": k, "Density Attribute": "", "Anisotropy": 0.0, "Emission Color": rgb(.80, .87, 1.0), "Emission Strength": em}).outputs[0]}); v.materials.append(m)
 
 def camera():

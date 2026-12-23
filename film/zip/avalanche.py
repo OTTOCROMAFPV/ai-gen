@@ -35,7 +35,7 @@ def simulate(G):
             n = 330 if f < Z.STOP else int(330 * np.exp(-(f - Z.STOP) / 14)); sd = g.choice([-1, 1], n); s = S - g.uniform(1, 10, n); k = s > 0; sd, s = sd[k], s[k]; n = len(s)
             y = Z.Y0 + s; a = Z.opening(M, s, S, wide); add(Z.center(M, y) + sd * (a + g.uniform(.6, 2.6, n)), y, sd * g.uniform(1, 4, n), g.uniform(2, 6, n), g.uniform(0, 1.6, n), .75, 1.9)
         if 22 <= f < 118:   # distacco a lastroni sui due fianchi, su un fronte che si allarga
-            q = (f - 22) / 96; n = int(1300 * min(1, (f - 21) / 12) * (1 - .65 * q)); sd = g.choice([-1, 1], n); y = g.uniform(-4.5, 1, n) + q * 13; u = Z.opening(M, y - Z.Y0, S, wide) + 1.5 + g.random(n) * 15
+            q = (f - 22) / 96; n = int(1300 * min(1, (f - 21) / 34) * (1 - .65 * q)); sd = g.choice([-1, 1], n); y = Z.Y0 + S * g.uniform(.35, 1.0, n) + g.normal(0, .9, n); u = Z.opening(M, y - Z.Y0, S, wide) + .8 + g.random(n) ** 1.3 * (2.5 + 13 * float(T.sstep(24, 74, f)))  # nasce ai lembi, poi si allarga
             add(Z.center(M, y) + sd * u, y, sd * g.uniform(-.5, 1.5, n), g.uniform(4, 9, n), g.uniform(0, .6, n), .85, 2.3)
         if new: p, v, w, life = (np.concatenate([a] + [q[i] for q in new]) for i, a in enumerate((p, v, w, life))); age = np.r_[age, np.zeros(len(p) - len(age))]
         if len(p):
