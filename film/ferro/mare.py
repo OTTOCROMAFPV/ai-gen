@@ -40,5 +40,5 @@ def arrival(x, y):
     """Fotogramma in cui la piastra arriva a 1,3 unita' da ogni punto (999 = mai) e distanza dal bordo stirato."""
     t = np.full(np.shape(x), 999.0); depth = np.full(np.shape(x), -9.0)
     for f in range(-30, FRAMES + 1):
-        u, v = to_local(x, y, f); d = np.minimum(half_width(u) - np.abs(v), 9); k = d > -1.3; t = np.where(k & (t > 900), f, t); depth = np.maximum(depth, np.where((u > -LEN / 2) & (u < LEN / 2), d, -9))
+        u, v = to_local(x, y, f); over = np.maximum(np.abs(u) - LEN / 2, 0); d = np.where(over > 0, -over - np.abs(v), half_width(np.clip(u, -LEN / 2, LEN / 2)) - np.abs(v)); t = np.where((d > -1.3) & (t > 900), f, t); depth = np.maximum(depth, d)
     return t, depth
