@@ -102,7 +102,8 @@ def sheet(G, q, mat, mod):
     us = spacing(0, 150, int(560 * q), lambda u: 1 / (1 + np.maximum(0, u - 1) * .11)); sk = np.linspace(-1, 0, 14)[:-1]
     for side in (-1, 1):
         U = np.r_[np.zeros(13), us]; u, y = np.meshgrid(U, ys); x = Z.center(NP, y) + side * u; z, st = G(x, y); K = np.r_[-sk, us * 0]
-        rag = T.fbm(y * 1.3, K[None] * 4 + side, 2, 4); z = z - K[None] * (Z.THICK + 1.7); x = x + side * (K[None] > 0) * np.minimum(K[None] * 6, 1) * (.10 + .22 * np.abs(rag)); ok = np.ones(x.size)
+        rag = T.fbm(y * 1.3, K[None] * 4 + side, 2, 4); cut = T.sstep(-.4, .3, y - Z.Y0) * (1 - T.sstep(Z.LENGTH + .3, Z.LENGTH + 1.2, y - Z.Y0))  # niente taglio fuori dalla cerniera
+        z = z - K[None] * (Z.THICK + 1.7) * cut; x = x + side * cut * (K[None] > 0) * np.minimum(K[None] * 6, 1) * (.10 + .22 * np.abs(rag)); ok = np.ones(x.size)
         mod(mesh(f"neve{side}", np.stack([x, y, z], -1).reshape(-1, 3), quads(len(ys), len(U), side < 0), mat,
                  (("u", u.ravel()), ("s", (y - Z.Y0).ravel()), ("side", ok * side), ("rx", (Z.center(NP, y) + side * u).ravel()), ("ry", y.ravel()), ("steep", st.ravel()), ("skirt", np.broadcast_to(K, x.shape).ravel()))))
 
@@ -231,7 +232,7 @@ def camera():
     s = bpy.context.scene; c = bpy.data.objects.new("camera", bpy.data.cameras.new("camera")); s.collection.objects.link(c); s.camera = c; c.data.lens = 30; c.data.clip_end = 1000
     key = lambda a, b, k: Vector(a).lerp(Vector(b), k)
     for f in range(Z.FRAMES + 1):
-        k = float(T.sstep(4, 112, f)); p = key((6.5, 17, 19.5), (3.5, 47, 24), k); t = key((-.6, -4.5, 12.0), (.2, 8.6, 4.2), k)
+        k = float(T.sstep(4, 112, f)); p = key((6.5, 17, 19.5), (3.5, 48.5, 24), k); t = key((-.6, -4.5, 12.0), (.2, 9.7, 3.9), k)
         a = .035 * float(T.sstep(26, 60, f)) + .003; t += Vector((a * math.sin(f * 1.7), 0, a * math.cos(f * 2.3)))
         c.location = p; c.rotation_euler = (t - p).to_track_quat("-Z", "Y").to_euler(); c.keyframe_insert("location", frame=f); c.keyframe_insert("rotation_euler", frame=f)
 
