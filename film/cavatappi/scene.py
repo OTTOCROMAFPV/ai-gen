@@ -7,6 +7,7 @@ import motion as M, terrain as T
 
 SUN_AZ, SUN_EL = 18, 15  # gradi: 0 = est, 90 = nord (verso camera)
 HAZE = [.6, .62, .68]
+HAZE_START, HAZE_LEN = 18.0, 120  # inizio e lunghezza caratteristica della foschia
 HERE = Path(__file__).parent; OUT = HERE / "out"
 
 # ---------- nodi ----------
@@ -35,7 +36,7 @@ class N:
         if haze:  # prospettiva aerea in funzione della distanza
             d = s("ShaderNodeCameraData").outputs["View Distance"]
             cam = s("ShaderNodeLightPath").outputs["Is Camera Ray"]
-            f = s.math("SUBTRACT", 1.0, s.math("EXPONENT", s.math("MULTIPLY", s.math("MAXIMUM", s.math("SUBTRACT", d, 18.0), 0.0), -1 / 120)))
+            f = s.math("SUBTRACT", 1.0, s.math("EXPONENT", s.math("MULTIPLY", s.math("MAXIMUM", s.math("SUBTRACT", d, HAZE_START), 0.0), -1 / HAZE_LEN)))
             f = s.math("MULTIPLY", s.math("MULTIPLY", f, .93), cam)
             e = s("ShaderNodeEmission", {"Color": (*HAZE, 1), "Strength": 1.0}).outputs[0]
             sh = s("ShaderNodeMixShader", {0: f, 1: sh, 2: e}).outputs[0]

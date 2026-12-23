@@ -8,7 +8,7 @@ T, NP = A.T, A.np_m
 HERE = Path(__file__).parent; OUT = HERE / "out"
 sys.path.append(str(HERE.parent / "cavatappi"))
 _s = importlib.util.spec_from_file_location("scene_base", HERE.parent / "cavatappi/scene.py"); B = importlib.util.module_from_spec(_s); _s.loader.exec_module(B)
-B.HERE = HERE; B.SUN_AZ, B.SUN_EL = 212, 27; B.HAZE = [.50, .62, .80]
+B.HERE = HERE; B.SUN_AZ, B.SUN_EL = 212, 27; B.HAZE_START, B.HAZE_LEN = 26.0, 210
 N, rgb, mesh = B.N, B.rgb, B.mesh
 
 class V:
@@ -179,7 +179,7 @@ def powder():
 RIPRESE = (
     ("larga_arrivo", (0, 48), (-54, -38), (50, 22), (13, 7.5), (-1, 0, 2.5), (-5, 0, 2.2), 28),
     ("giro_basso", (49, 94), (-30, 32), (20, 19), (4.6, 7.0), (-2, 0, 1.6), (1, 0, 1.6), 26),
-    ("giro_strappo", (95, 143), (40, 112), (18, 23), (8, 10.5), (3, 0, 2.6), (1, 0, 4.0), 25),
+    ("giro_strappo", (95, 143), (40, 112), (18, 18), (8, 7), (3, 0, 2.6), (1.5, 0, 4.2), 25),
 )
 UNICO = ("giro_unico", (0, 143), (-55, 118), (34, 26), (14, 11), (-3, 0, 2), (1, 0, 2.6), 28)
 
@@ -201,10 +201,10 @@ def cameras():
 
 def build(q=1.0):
     bpy.ops.wm.read_factory_settings(use_empty=True); s = bpy.context.scene; s.render.fps = A.FPS; s.frame_start = 0; s.frame_end = A.FRAMES - 1
-    B.world(.42); bpy.data.lights["sole"].energy = 5.2; bpy.data.lights["sole"].color = (1, .87, .70); G = A.Ground(); S = A.Seam(G)
+    B.world(.33); bpy.data.lights["sole"].energy = 5.2; bpy.data.lights["sole"].color = (1, .87, .70); G = A.Ground(); S = A.Seam(G)
     ice = mat_glacier(); banks(G, q, ice, seam_nodes()); sewing(S); chunks(G, S, B_plain()); powder(); cameras()
     r = s.render; r.engine = "CYCLES"; r.use_persistent_data = True; r.use_motion_blur = True; r.motion_blur_shutter = .4; c = s.cycles; c.use_denoising = True; c.denoiser = "OPENIMAGEDENOISE"; c.use_adaptive_sampling = True; c.adaptive_threshold = .04
-    c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.volume_bounces = 2; c.volume_step_rate = 2; c.caustics_reflective = c.caustics_refractive = False; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Medium High Contrast"; s.view_settings.exposure = -.15
+    c.max_bounces = 6; c.diffuse_bounces = 3; c.glossy_bounces = 3; c.volume_bounces = 2; c.volume_step_rate = 2; c.caustics_reflective = c.caustics_refractive = False; s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - High Contrast"; s.view_settings.exposure = -.3
 
 def B_plain():
     m = bpy.data.materials.new("blocchi"); n = N(m); P = n("ShaderNodeTexCoord").outputs["Object"]; r = n("ShaderNodeObjectInfo").outputs["Random"]
