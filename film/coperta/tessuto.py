@@ -10,7 +10,7 @@ def simulate():
     d = V.edge_dist(X, Y); bad = d < 0; cy = (V.Y0 + V.Y1) / 2      # angoli arrotondati: si tirano dentro i vertici
     for _ in range(40):
         e = .01; ex, ey = (V.edge_dist(X + e, Y) - V.edge_dist(X - e, Y)) / (2 * e), (V.edge_dist(X, Y + e) - V.edge_dist(X, Y - e)) / (2 * e); q = np.minimum(V.edge_dist(X, Y), 0); X, Y = X - ex * q, Y - ey * q
-    n2 = 720; ax = np.linspace(-26, 26, n2), np.linspace(-32, 50, n2); MX, MY = np.meshgrid(*ax); MAP = G(MX, MY)[0]
+    n2 = 720; ax = np.linspace(-26, 26, n2), np.linspace(-32, 50, n2); MX, MY = np.meshgrid(*ax); MAP = G(MX, MY)[0] + (V.THICK + .16) * (1 - T.sstep(-.7, .05, V.edge_dist(MX, MY)))   # fuori dal suo posto la coperta poggia sulla neve
     from scipy.ndimage import map_coordinates
     ground = lambda x, y: map_coordinates(MAP, [(y + 32) / 82 * (n2 - 1), (x + 26) / 52 * (n2 - 1)], order=1, mode="nearest")
     P = np.stack([X, Y, ground(X, Y) + .05], -1); P0 = P.copy(); Ve = np.zeros_like(P); L0 = {}

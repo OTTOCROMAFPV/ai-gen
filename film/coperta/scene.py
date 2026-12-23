@@ -94,12 +94,13 @@ class Cover:
     """Quando ogni punto della valle resta scoperto."""
     def __init__(self, C, G):
         from scipy.ndimage import minimum_filter
-        self.nx, self.ny = 60, 150; last = np.full((self.ny, self.nx), -1)
+        self.nx, self.ny = 92, 160; last = np.full((self.ny, self.nx), -1); first = np.full((self.ny, self.nx), 999)
         for f in range(0, A.FRAMES + 1):
-            P = C[f]; m = np.full((self.ny, self.nx), 99.); i = ((P[:, 0] + 15) / .5).astype(int); j = ((P[:, 1] + 25) / .5).astype(int); k = (i >= 0) & (i < self.nx) & (j >= 0) & (j < self.ny)
-            np.minimum.at(m, (j[k], i[k]), P[k, 2] - G.smooth(P[k, 0], P[k, 1])); last[minimum_filter(m, 3) < 1.0] = f
-        self.last = last
-    def frame(self, x, y): i, j = int((x + 15) / .5), int((y + 25) / .5); f = int(self.last[j, i]) + 1; return f if f < A.FRAMES - 4 else None
+            P = C[f]; m = np.full((self.ny, self.nx), 99.); i = ((P[:, 0] + 23) / .5).astype(int); j = ((P[:, 1] + 25) / .5).astype(int); k = (i >= 0) & (i < self.nx) & (j >= 0) & (j < self.ny)
+            np.minimum.at(m, (j[k], i[k]), P[k, 2] - G.smooth(P[k, 0], P[k, 1])); low = minimum_filter(m, 3) < 1.0; last[low] = f; first[low & (first == 999)] = f
+        self.last, self.first = last, first
+    def frame(self, x, y): i, j = int((x + 23) / .5), int((y + 25) / .5); f = int(self.last[j, i]) + 1; return f if f < A.FRAMES - 4 else None
+    def buried(self, x, y): i, j = int((x + 23) / .5), int((y + 25) / .5); return int(self.first[j, i]) if 0 <= i < self.nx and 0 <= j < self.ny else 999
 
 def life(G, cov):
     """Alberi, case e barche spuntano appena la coperta passa; fuori, bosco invernale."""
@@ -140,7 +141,9 @@ def life(G, cov):
     x, y = g.uniform(-52, 52, 15000), g.uniform(-62, 62, 15000); z, st, lk = G(x, y); sl = slope(x, y); dn = T.fbm(x * .16, y * .16, 4, 4)
     for i in range(len(x)):
         if A.edge_dist(x[i], y[i]) > -.5 or lk[i] > .02 or st[i] > .35 or z[i] > 6 or dn[i] + .5 * float(T.sstep(.08, .3, sl[i])) < g.uniform(.1, .7): continue
-        Z.inst(col, "inverno", K[int(g.integers(3))], (x[i], y[i], z[i] + A.THICK - .05), g.uniform(.5, .9), g.uniform(0, 6.3)); cnt[3] += 1
+        sc = g.uniform(.5, .9); o = Z.inst(col, "inverno", K[int(g.integers(3))], (x[i], y[i], z[i] + A.THICK - .05), sc, g.uniform(0, 6.3)); cnt[3] += 1; b = cov.buried(x[i], y[i])
+        if b < 999:   # la coperta ci si posa sopra: l'albero si piega sotto
+            for f, k in ((max(b - 5, 0), sc), (b + 1, 0)): o.scale = (k,) * 3; o.keyframe_insert("scale", frame=f)
     return cnt
 
 def chunks(C, nx, G, mat):
