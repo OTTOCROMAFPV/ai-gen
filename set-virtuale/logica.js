@@ -15,7 +15,7 @@ export const SUPP = {
 };
 export const AZIONI = { fermo: 'Fermo', cammina: 'Cammina', corre: 'Corre' };
 export const POSE = { piedi: ['In piedi', 1], seduto: ['Seduto', .75], ginocchio: ['In ginocchio', .75], accovacciato: ['Accovacciato', .62], sdraiato: ['Sdraiato', .2], indica: ['Indica', 1], conserte: ['Braccia conserte', 1] };
-export const METEO = { sereno: 'Sereno', coperto: 'Coperto', nebbia: 'Nebbia', pioggia: 'Pioggia', neve: 'Neve' };
+export const METEO = { sereno: 'Sereno', coperto: 'Coperto', nebbia: 'Nebbia', pioggia: 'Pioggia', neve: 'Neve', sabbia: 'Tormenta di sabbia' };
 export const OGG = { tavolo: 'Tavolo', sedia: 'Sedia', letto: 'Letto', divano: 'Divano', porta: 'Porta', muro: 'Muretto', auto: 'Auto', albero: 'Albero', roccia: 'Roccia', lampione: 'Lampione', cassa: 'Cassa', volume: 'Volume' };
 export const LUCI = { pannello: 'Pannello morbido', faro: 'Faro', neon: 'Neon', lampada: 'Lampada' };
 export const COLORI = ['#3cc4e8', '#f2b632', '#e2557f', '#7ac74f', '#9a7bea', '#f07f3c'];
@@ -31,6 +31,7 @@ export const AMB = {
   stanza: { nome: 'Stanza', x: 2.75, z: 3.75, h: 99, top: 2.6, misure: 'interno 6×8 m (x ±3, z ±4), alto 2,8 m, finestra sulla parete x=-3', g: () => 0 },
   bosco: { nome: 'Bosco', x: 60, z: 60, h: 99, misure: 'aperto, radura libera |x|<3 lungo z, alberi intorno', g: (x, z) => .35 * Math.sin(x * .13) * Math.cos(z * .1) * ss(3, 9, Math.abs(x)) },
   deserto: { nome: 'Deserto', x: 80, z: 80, h: 99, misure: 'dune aperte, piano entro 10 m dal centro', g: (x, z) => (2.2 * Math.sin(x * .06 + 1) * Math.sin(z * .045 + .6) + .35 * Math.sin(x * .21 + z * .16)) * ss(9, 32, Math.hypot(x, z)) },
+  diga: { nome: 'Diga nel deserto', x: 90, z: 120, h: 99, misure: 'strada sul coronamento di una diga alta 45 m, larga 7 m (|x|<3.3), da z=-90 a z=0; da z=0 in avanti è deserto piano. La diga crolla da sola alle spalle di chi corre verso +z', g(x, z, vuoto) { const a = Math.abs(x), l = ss(6, 14, a), e = (3 * Math.sin(x * .13) + 2 * Math.sin(x * .37)) * l, c = ss(-1 + e, -6 + e, z) * ss(-94 - e, -89 - e, z), d = lerp(17, 46, ss(-3, 3, x)), du = (1.1 * Math.sin(x * .07 + 1) * Math.sin(z * .06 + .5) + .4 * Math.sin(x * .23 + z * .17)) * ss(6, 28, a); return !vuoto && a < 3.9 && z < 0 && z > -90 ? 0 : du * (1 - c) - d * c; } },
   studio: { nome: 'Studio', x: 9, z: 9, h: 99, misure: 'teatro di posa vuoto con fondale curvo a z=-8', g: () => 0 }
 };
 
@@ -142,7 +143,7 @@ const PER = {
   filtri(S, o) { const F = S.filtri; S.nd = num(o.nd, 0, 2.1, S.nd); F.diff = num(o.diffusione, 0, 1, F.diff); F.pola = num(o.polarizzatore, 0, 1, F.pola); F.grad = num(o.graduato, 0, 1, F.grad); F.tinta = num(o.tinta, -1, 1, F.tinta); },
   soggetto(S, o) {
     let s = sogg(S, o.id); if (!s) { if (S.sogg.length >= 34) throw 'troppi soggetti'; s = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.sogg, 's'), nome: 'Soggetto', colore: COLORI[S.sogg.filter(x => !x.comp).length % COLORI.length], h: 1.75, azione: 'fermo', posa: 'piedi', dir: 0, comp: false, keys: [{ t: 0, x: 0, z: 0 }] }; S.sogg.push(s); }
-    s.nome = nome(o.nome, s.nome); if (/^#[0-9a-f]{6}$/i.test(o.colore)) s.colore = o.colore; s.h = num(o.h, .8, 2.2, s.h); s.y = num(o.y, 0, 20, s.y || 0); s.azione = uno(o.azione, AZIONI, s.azione); s.posa = uno(o.posa, POSE, s.posa); s.dir = num(o.dir, -360, 360, s.dir); if (typeof o.comparsa === 'boolean') s.comp = o.comparsa;
+    s.nome = nome(o.nome, s.nome); if (/^#[0-9a-f]{6}$/i.test(o.colore)) s.colore = o.colore; s.h = num(o.h, .8, 2.2, s.h); s.y = num(o.y, 0, 20, s.y || 0); s.azione = uno(o.azione, AZIONI, s.azione); s.posa = uno(o.posa, POSE, s.posa); s.dir = num(o.dir, -360, 360, s.dir); if (Array.isArray(o.guarda_indietro)) s.volta = o.guarda_indietro.slice(0, 2).map(v => num(v, 0, 30, 0)); if (typeof o.comparsa === 'boolean') s.comp = o.comparsa;
     let P = Array.isArray(o.percorso) ? o.percorso : o.x !== undefined || o.z !== undefined ? [{ t: 0, x: o.x ?? s.keys[0].x, z: o.z ?? s.keys[0].z }] : null;
     if (P) { const E = AMB[S.amb]; P = P.slice(0, 12).map(k => ({ t: num(k.t, 0, S.dur, 0), x: num(k.x, -90, 90, null), z: num(k.z, -90, 90, null) })).filter(k => k.x !== null && k.z !== null).sort((a, b) => a.t - b.t).filter((k, i, L) => !i || k.t - L[i - 1].t > .05); if (E.x < 7 && !s.y) P.forEach(k => { const m = S.amb === 'trincea' ? 1.05 : E.x; k.x = cl(k.x, -m, m); k.z = cl(k.z, -E.z, E.z); }); if (!P.length) throw 'percorso non valido'; s.keys = P; }
     if (s.azione !== 'fermo' && s.keys.length < 2) s.azione = 'fermo'; if (s.keys.length > 1 && s.azione === 'fermo') { if (o.percorso) s.azione = 'cammina'; else s.keys = [s.keys[0]]; }
@@ -156,12 +157,12 @@ const PER = {
 };
 export function nuova(S, t) { const c = cam({ ...S, trem: 0 }, t), k = S.cam[c.i]; return { ...structuredClone(k), t, p: c.p, mm: c.mm, s: c.s ?? k.s }; }
 function chiave(S, o, old) {
-  const t = num(o.t, 0, S.dur, 0), mm = num(o.mm, 8, 300, old?.mm ?? 35), sup = uno(o.sup, SUPP, old?.sup ?? 'treppiede'), roll = num(o.rollio, -45, 45, old?.roll ?? 0);
-  if (!S.sogg.length) return { ...(old || { p: [0, 1.6, 5], pt: [0, 1.4, 0], off: [0, 0] }), t, mm, sup, roll };
-  const geo = ['taglio', 'lato', 'alt', 'dist', 's'].some(c => o[c] !== undefined); if (old && !geo) return { ...old, t, mm, sup, roll };
+  const t = num(o.t, 0, S.dur, 0), mm = num(o.mm, 8, 300, old?.mm ?? 35), sup = uno(o.sup, SUPP, old?.sup ?? 'treppiede'), roll = num(o.rollio, -45, 45, old?.roll ?? 0), off = [old?.off?.[0] ?? 0, o.inclina === undefined ? old?.off?.[1] ?? 0 : num(o.inclina, -40, 40, 0) * R];
+  if (!S.sogg.length) return { ...(old || { p: [0, 1.6, 5], pt: [0, 1.4, 0], off: [0, 0] }), t, mm, sup, roll, off };
+  const geo = ['taglio', 'lato', 'alt', 'dist', 's'].some(c => o[c] !== undefined); if (old && !geo) return { ...old, t, mm, sup, roll, off };
   const D = old ? descrivi(S, old) : {}, k = { t, mm, sup, roll, s: sogg(S, o.s) ? o.s : old?.s ?? S.sogg[0].id, lato: num(o.lato, -360, 360, D.lato ?? 0), alt: num(o.alt, .1, 120, old && !o.taglio ? D.alt : o.taglio && old && Math.abs(D.lato) < 999 && D.alt > 2.2 ? D.alt : undefined), taglio: uno(o.taglio, TAGLI, old ? undefined : 'MF'), dist: num(o.dist, .3, 200, undefined), af: old?.af };
   if (!k.taglio && !k.dist) { if (o.mm !== undefined) k.taglio = D.taglio; else k.dist = D.dist; }
-  return risolvi(S, k);
+  return { ...risolvi(S, k), off };
 }
 export function applica(S0, ops) {
   const S = structuredClone(S0), scarti = []; let n = 0; const ord = ['ambiente', 'formato', 'camera', 'filtri', 'togli', 'soggetto', 'oggetto', 'luce', 'inquadrature', 'tutte', 'posizione'];
@@ -181,14 +182,14 @@ Operazioni (metti solo i campi che servono):
 {"op":"formato","rapporto":"16:9"|"9:16"|"1:1"|"1.85"|"2.39","durata":3-30}
 {"op":"camera","sensore":"s16"|"s35"|"ff"|"lf"|"tel","anamorfico":1|1.3|1.5|1.8|2,"T":1.4-22,"iso":100-6400,"tremolio":0-3 (1 normale),"fuoco":"segui" oppure metri}
 {"op":"filtri","nd":0-2.1,"diffusione":0-1,"polarizzatore":0-1,"graduato":0-1,"tinta":-1 freddo..1 caldo}
-{"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s)
+{"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra,"guarda_indietro":[t inizio, t fine]}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s, fuga 5.5 m/s)
 {"op":"oggetto","id":"...","tipo":${Object.keys(OGG).map(k => `"${k}"`).join('|')},"nome":"...","x":m,"z":m,"y":m,"rot":gradi,"w":m,"h":m,"d":m,"colore":"#rrggbb"}  (se una cosa non è in elenco usa "volume" con nome e misure reali, e dillo nella nota; w,h,d valgono per volume, muro e cassa)
 {"op":"luce","id":"...","tipo":"pannello"|"faro"|"neon"|"lampada","x":m,"y":m,"z":m,"K":2000-10000,"potenza":0-100,"colore":"#rrggbb","s":"id soggetto da illuminare"}  (massimo 4; sole e cielo ci sono già)
 {"op":"togli","id":"..."}
 {"op":"inquadrature","posizioni":[P,...]}  sostituisce tutto il movimento di camera
 {"op":"posizione", ...P}  cambia o aggiunge una sola posizione al tempo t; con "elimina":true la toglie
 {"op":"tutte", campi di P senza t}  cambia tutte le posizioni; "alt_piu":m alza (+) o abbassa (-) rispetto a ora
-P = {"t":s,"sup":${Object.keys(SUPP).map(k => `"${k}"`).join('|')},"s":"id soggetto","taglio":${Object.entries(TAGLI).map(([k, v]) => `"${k}" (${v[0].toLowerCase()})`).join('|')},"lato":0 fronte, 40 tre quarti, 90 profilo, 180 spalle (negativo = altro lato),"alt":altezza camera da terra in m,"mm":focale,"dist":m,"rollio":gradi}
+P = {"t":s,"sup":${Object.keys(SUPP).map(k => `"${k}"`).join('|')},"s":"id soggetto","taglio":${Object.entries(TAGLI).map(([k, v]) => `"${k}" (${v[0].toLowerCase()})`).join('|')},"lato":0 fronte, 40 tre quarti, 90 profilo, 180 spalle (negativo = altro lato),"alt":altezza camera da terra in m,"mm":focale,"dist":m,"inclina":gradi verso l'alto rispetto al soggetto, per dare spazio a cielo o sfondo,"rollio":gradi}
 
 Regole:
 - NON calcolare la posizione della camera: indica taglio, lato, altezza e focale, la distanza la calcola l'app.
@@ -214,3 +215,15 @@ export const INIZIO = [
   { op: 'oggetto', id: 'k1', tipo: 'cassa', x: 1, z: 19, w: .5, h: .4, d: .7 },
   { op: 'inquadrature', posizioni: [F(0, 'gru', 'CL', 8, 5.2), F(4, 'gru', 'PA', 12, 1.75), F(5, 'mano', 'MF', 14, 1.6), F(7.2, 'mano', 'PP', 62, 1.6), F(8.6, 'steadicam', 'MF', 128, 1.65), F(12, 'steadicam', 'FI', 176, 1.9)] }
 ];
+
+const D = (t, taglio, lato, alt, dist, mm, rollio = 0, inclina = 0) => ({ t, sup: 'drone', s: 'uomo', taglio, lato, alt, dist, mm, rollio, inclina });
+export const SCENE = {
+  trincea: ['Trincea', INIZIO],
+  diga: ['Fuga dalla diga', [
+    { op: 'ambiente', tipo: 'diga', ora: 16.6, meteo: 'sabbia', sole_dir: 60 }, { op: 'formato', rapporto: '2.39', durata: 20 }, { op: 'camera', sensore: 's35', T: 5.6, tremolio: 1 },
+    { op: 'soggetto', id: 'uomo', nome: 'Uomo', colore: '#f2b632', h: 1.8, azione: 'corre', guarda_indietro: [13.6, 15], percorso: [{ t: 0, x: .4, z: -62 }, { t: 4, x: -.5, z: -41 }, { t: 8, x: .7, z: -18.5 }, { t: 11.4, x: 0, z: .5 }, { t: 16, x: -1.2, z: 25 }, { t: 20, x: 0, z: 47 }] },
+    { op: 'inquadrature', posizioni: [
+      D(0, 'CL', 28, 9, 44, 21, 0, 5), D(3.2, 'CL', 14, 5.5, 18, 21, 5, 4), D(5.4, 'FI', 5, 3.3, 7.5, 21, 0, 3), D(7.6, 'PA', -14, 2.3, 4, 22, 0, 1), D(9.2, 'PA', -78, 1.6, 3.2, 24, -9), D(10.8, 'FI', -150, 1.9, 4.4, 21, -5),
+      D(12.6, 'FI', -218, 2.2, 6, 21, -9), D(14.4, 'FI', -300, 1.6, 5.4, 21, -7, 6), D(16.4, 'PA', -345, 1.4, 4, 21, 0, 9), D(20, 'CL', -362, 2, 13, 21, 0, 9)] }
+  ]]
+};
