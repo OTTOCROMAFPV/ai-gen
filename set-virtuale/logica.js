@@ -137,7 +137,7 @@ const vicino = (v, L, d) => { v = num(v, 0, 999, null); return v === null ? d : 
 export function vuota() { return { v: 1, amb: 'studio', ora: 12, meteo: 'sereno', soleDir: 0, fmt: '16:9', dur: 8, fps: 24, sens: 's35', ana: 1, T: 2.8, iso: 800, nd: 0, fuoco: 0, trem: 1, filtri: { diff: 0, pola: 0, grad: 0, tinta: 0 }, sogg: [], ogg: [], luci: [], cam: [] }; }
 const nid = (L, p) => { let i = 1; while (L.some(o => o.id === p + i)) i++; return p + i; };
 const PER = {
-  ambiente(S, o) { const era = S.amb; S.amb = uno(o.tipo, AMB, S.amb); if (S.amb !== era && S.rif) delete S.rif.luogo; S.meteo = uno(o.meteo, METEO, S.meteo); S.ora = num(o.ora, 0, 24, S.ora); S.soleDir = num(o.sole_dir, -180, 180, S.soleDir); },
+  ambiente(S, o) { S.amb = uno(o.tipo, AMB, S.amb); S.meteo = uno(o.meteo, METEO, S.meteo); S.ora = num(o.ora, 0, 24, S.ora); S.soleDir = num(o.sole_dir, -180, 180, S.soleDir); },
   formato(S, o) { S.fmt = uno(o.rapporto, FMT, S.fmt); const d = num(o.durata, 3, 30, S.dur); if (d !== S.dur) { const k = d / S.dur; for (const c of S.cam) c.t *= k; for (const s of S.sogg) for (const c of s.keys) c.t *= k; S.dur = d; } },
   camera(S, o) { S.sens = uno(o.sensore, SENS, S.sens); S.ana = vicino(o.anamorfico, [1, 1.3, 1.5, 1.8, 2], S.ana); S.T = vicino(o.T, DIAFR, S.T); S.iso = num(o.iso, 100, 6400, S.iso); S.trem = num(o.tremolio, 0, 3, S.trem); if (o.fuoco !== undefined) S.fuoco = o.fuoco === 'segui' ? 0 : num(o.fuoco, .2, 100, S.fuoco); },
   filtri(S, o) { const F = S.filtri; S.nd = num(o.nd, 0, 2.1, S.nd); F.diff = num(o.diffusione, 0, 1, F.diff); F.pola = num(o.polarizzatore, 0, 1, F.pola); F.grad = num(o.graduato, 0, 1, F.grad); F.tinta = num(o.tinta, -1, 1, F.tinta); },

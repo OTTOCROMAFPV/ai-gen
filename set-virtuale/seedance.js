@@ -23,10 +23,11 @@ export const RATIO = { '16:9': '16:9', '9:16': '9:16', '1:1': '1:1', '1.85': '16
 const colore = h => { const c = [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16)); return Object.entries(COL).map(([n, v]) => [n, v.reduce((a, x, i) => a + (x - c[i]) ** 2, 0)]).sort((a, b) => a[1] - b[1])[0][0]; };
 const testo = (v, n) => String(v ?? '').replace(/[\s"]+/g, ' ').trim().slice(0, n);
 const frase = v => v && !/[.!?]$/.test(v) ? v + '.' : v;
-const quante = (v, d) => { v = Math.round(+(v ?? d)); return v >= 0 && v <= 3 ? v : d; };
-/** Riferimenti della scena, sempre completi e puliti: { p: { id: { n, descr } }, luogo: { n, descr }, descr } */
+const codici = v => (Array.isArray(v) ? v : []).filter(x => /^i_[0-9a-f]{16}$/.test(x)).slice(0, 3);
+export const VISTE = [['figura intera', 'primo piano del volto', 'un’altra vista'], ['vista principale', 'un’altra vista', 'un’altra vista']];
+/** Riferimenti della scena, sempre completi e puliti: { p: { id: { img: [codici], descr } }, luogo: { img, descr }, descr } */
 export function rif(S) {
-  const r = S.rif || {}, uno = o => ({ n: quante(o?.n, 1), descr: testo(o?.descr, 300) });
+  const r = S.rif || {}, uno = o => ({ img: codici(o?.img), descr: testo(o?.descr, 300) });
   return { p: Object.fromEntries(S.sogg.filter(s => !s.comp).map(s => [s.id, uno(Object.hasOwn(r.p || {}, s.id) ? r.p[s.id] : null)])), luogo: uno(r.luogo), descr: testo(r.descr, 500) };
 }
 const lato = a => { a = Math.abs(a); return a < 25 ? 'from the front' : a < 65 ? 'from a front three-quarter angle' : a < 115 ? 'in profile' : a < 160 ? 'from a rear three-quarter angle' : 'from behind'; };
@@ -35,12 +36,12 @@ const vista = (S, k) => { const d = L.descrivi(S, k); return d.taglio ? `${TAGLI
 const s1 = t => t.toFixed(1);
 const elenca = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 
-/** o: { aspetto: 'neutro' | 'luce', crollo: [inizio, fine] | null } → { carica: [[tag, cosa]], avvisi, durata, rapporto, testo } */
+/** o: { aspetto: 'neutro' | 'luce', crollo: [inizio, fine] | null } → { carica: [[tag, cosa, codice immagine]], avvisi, durata, rapporto, testo } */
 export function prompt(S, o = {}) {
   const R = rif(S), P = S.sogg.filter(s => !s.comp), extra = S.sogg.length - P.length, A = AMB[S.amb], neutro = o.aspetto !== 'luce', dur = Math.max(4, Math.min(30, Math.round(S.dur)));
   let n = 0; const tag = k => Array.from({ length: k }, () => '@Image' + ++n), carica = [['@Video1', 'il playblast di questa scena']], avvisi = [];
-  const chi = P.map((s, i) => { const r = R.p[s.id], T = tag(r.n), nome = testo(s.nome, 28); T.forEach((t, j) => carica.push([t, `${nome}: ${['figura intera', 'primo piano del volto', 'un’altra vista'][j]}`])); if (!T.length && !r.descr) avvisi.push(`${nome} non ha né immagine né descrizione: Seedance deciderà l’aspetto.`); return { s, r, T, C: `Character ${i + 1}`, nome, col: colore(s.colore) }; });
-  const TL = tag(R.luogo.n); TL.forEach((t, j) => carica.push([t, j ? 'luogo: un’altra vista' : 'luogo']));
+  const chi = P.map((s, i) => { const r = R.p[s.id], T = tag(r.img.length), nome = testo(s.nome, 28); T.forEach((t, j) => carica.push([t, `${nome}: ${VISTE[0][j]}`, r.img[j]])); if (!T.length && !r.descr) avvisi.push(`${nome} non ha né immagine né descrizione: Seedance deciderà l’aspetto.`); return { s, r, T, C: `Character ${i + 1}`, nome, col: colore(s.colore) }; });
+  const TL = tag(R.luogo.img.length); TL.forEach((t, j) => carica.push([t, `location: ${VISTE[1][j]}`, R.luogo.img[j]]));
   if (S.dur !== dur) avvisi.push(S.dur < 4 ? 'Seedance parte da 4 secondi: allunga la scena.' : `Seedance usa secondi interi: imposta la scena a ${dur} s.`);
   if (new Set(chi.map(c => c.col)).size < chi.length) avvisi.push('Due personaggi hanno colori simili: cambiali nella scheda Soggetti, così Seedance non li confonde.');
   const di = s => chi.find(c => c.s.id === s), dove = p => S.amb === 'diga' ? (p[2] < 0 ? ' along the top of the dam' : ' across the open desert floor') : '';

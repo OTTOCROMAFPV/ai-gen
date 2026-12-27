@@ -14,6 +14,7 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - Scene: ognuna ha una voce in localStorage e si salva da sola a ogni modifica. «Salva» fissa il punto a cui torna «Reset scena».
   Si possono anche salvare e aprire come file JSON; i file aperti passano da `pulisci`, che accetta solo valori previsti.
 - `seedance.js`: scrive il prompt per Seedance dalla scena (playblast come `@Video1`, immagini di personaggi e luogo come `@ImageN`).
+- `immagini.js`: immagini di riferimento in IndexedDB (la scena tiene solo i codici) e zip con playblast, immagini e prompt.
 - `scena.js`: three.js. Ambienti, manichini, luci, meteo, sfocatura e filtri, aspetto neutro o con luce.
 - `diga.js`: diga che crolla e tormenta di sabbia, calcolate solo dal tempo.
 - `app.js`, `index.html`: interfaccia sullo schema del Blockout editor di Studio AI (3D, Final Shot, pianta, timeline a tracce) ed export MP4 con WebCodecs e mediabunny.
