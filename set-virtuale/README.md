@@ -2,10 +2,15 @@
 
 Prova da cui riprendere i pezzi, non un prodotto finito. Si apre servendo la cartella, oppure come file unico con un doppio clic:
 `node pacchetto.mjs <node_modules con three 0.181.2, mediabunny 1.25.0, esbuild> "Set virtuale.html"`.
-Fuori da Claude il testo passa dagli appunti: l'app copia la richiesta, si incolla in una chat e si riporta la risposta.
+Fuori da Claude il testo passa dal modello collegato con «+ Aggiungi LLM»; senza collegamento passa dagli appunti: l'app copia la richiesta,
+si incolla in una chat e si riporta la risposta. Per il file unico serve anche `@anthropic-ai/sdk` 1.25.0 in node_modules.
 
 - `logica.js`: calcolo puro, senza dipendenze. Sensori, focali, anamorfiche, profondità di campo, esposizione in stop,
   distanza della camera a partire dal taglio, supporti con limiti e tremolio, avvisi, modifiche da testo controllate (`applica`, `istruzioni`).
+- `llm.js`: collegamento facoltativo a Claude, OpenAI, Gemini o un servizio compatibile (anche locale) con la chiave di chi usa l'app.
+  La chiave sta in sessionStorage, o in localStorage in chiaro se si sceglie di ricordarla; non entra nella scena, nella richiesta o negli errori.
+  L'elenco dei modelli arriva dal servizio. Claude usa l'SDK ufficiale, Opus 5.6 se disponibile (conserva i dati 30 giorni) e il ripiego
+  automatico su un altro modello Claude se una richiesta viene rifiutata.
 - `scena.js`: three.js. Ambienti, manichini, luci, meteo, sfocatura e filtri, aspetto neutro o con luce.
 - `diga.js`: diga che crolla e tormenta di sabbia, calcolate solo dal tempo.
 - `app.js`, `index.html`: interfaccia sullo schema del Blockout editor di Studio AI (3D, Final Shot, pianta, timeline a tracce) ed export MP4 con WebCodecs e mediabunny.
@@ -14,3 +19,5 @@ Fuori da Claude il testo passa dagli appunti: l'app copia la richiesta, si incol
 Provato: calcoli sulla scena iniziale, sette ambienti, modifiche applicate con risposte simulate, annulla, export neutro
 (H.264, 1280×720, 24 fps, 72 fotogrammi per 3 s).
 Provato anche come file unico aperto dal disco in Chromium. Non provato: frasi vere con Claude, Safari, Mac, telefono.
+LLM: provati con risposte simulate collegamento, «Migliora prompt», «Crea», errori e cancellazione della chiave per i quattro servizi; con i server veri
+di Claude e Gemini solo il rifiuto di una chiave finta. Non provato: una risposta vera, OpenAI e un modello locale.

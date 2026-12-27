@@ -207,6 +207,21 @@ ${JSON.stringify(riassunto(S))}
 Richiesta dell'utente:
 ${frase}`;
 }
+export function migliora(S, frase, t) {
+  return `Sei un direttore della fotografia. Riscrivi in italiano la richiesta qui sotto perché un assistente la trasformi in una scena 3D con movimenti di camera, senza dover indovinare.
+
+- Mantieni l'intenzione, i nomi e ogni numero scritti dall'utente. Non aggiungere personaggi, oggetti o eventi che non ha chiesto.
+- Se è una correzione della scena attuale, resta una correzione: una o due frasi che dicono cosa cambia, di quanto e in quale momento. Il resto non si tocca.
+- Se è una scena nuova, precisa in ordine ciò che manca: luogo, ora e meteo; chi c'è, dove sta e come si muove; durata; poi la camera nel tempo, con secondi, supporto, taglio, lato da cui guarda, altezza e focale; infine la luce.
+- Resta dentro ciò che il set sa fare. Ambienti: ${Object.keys(AMB).join(', ')}. Meteo: ${Object.keys(METEO).join(', ')}. Supporti: ${Object.keys(SUPP).join(', ')}. Tagli: ${Object.values(TAGLI).map(v => v[0].toLowerCase()).join(', ')}. Durata da 3 a 30 secondi.
+- Frasi semplici, al massimo 150 parole. Rispondi solo con il testo riscritto: niente titoli, elenchi, virgolette o commenti.
+
+Cursore ora a ${t.toFixed(1)} s. Scena attuale:
+${JSON.stringify(riassunto(S))}
+
+Richiesta dell'utente:
+${frase}`;
+}
 const F = (t, sup, taglio, lato, alt, mm = 35) => ({ t, sup, taglio, lato, alt, mm });
 export const INIZIO = [
   { op: 'ambiente', tipo: 'trincea', ora: 7.2, meteo: 'nebbia', sole_dir: 40 }, { op: 'formato', rapporto: '16:9', durata: 12 },

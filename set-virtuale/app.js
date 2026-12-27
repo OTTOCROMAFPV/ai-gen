@@ -1,12 +1,13 @@
 import * as L from './logica.js';
 import { cl } from './logica.js';
+import * as M from './llm.js';
 const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';'), it = (n, d = 1) => Number(n).toFixed(d).replace('.', ',');
 const PRIMA = L.SCENE[window.SCENA] ? window.SCENA : 'trincea', CH = 'set-virtuale-v2' + (window.SCENA ? '-' + PRIMA : '');
 let S, T = 0, gioca = true, tab = 'camera', asp = 'luce', sel = null, storia = [], futuro = [], scena, slid = false, E = { lato: 720, asp: 'neutro', dati: false, due: false }, occupato = null, avv = [];
 const iniziale = (n = PRIMA) => { const r = L.applica(L.vuota(), L.SCENE[n][1]); r.S.base = L.stop(r.S); return r.S; };
 const valido = s => { try { return s?.v === 1 && s.cam.length && isFinite(L.cam(s, 0).p[0]); } catch { return false; } };
 const stato = () => ({ S, tab, asp, E, frase: $('frase').value });
-function carica(d) { let o = d; if (!valido(o?.S)) try { o = JSON.parse(localStorage.getItem(CH)); } catch { } S = valido(o?.S) ? o.S : iniziale(); if (valido(o?.S)) { tab = o.tab || tab; asp = o.asp || asp; E = { ...E, ...o.E }; $('frase').value = o.frase || ''; }
+function carica(d) { let o = d; if (!valido(o?.S)) try { o = JSON.parse(localStorage.getItem(CH)); } catch { } S = valido(o?.S) ? o.S : iniziale(); if (valido(o?.S)) { tab = o.tab || tab; asp = o.asp || asp; E = { ...E, ...o.E }; $('frase').value = o.frase || ''; alza(); }
   AZ.modo(E.giz || 'ruota'); $('lay').value = $('palco').dataset.lay = E.lay || 'editor'; }
 let ts; const salva = () => { clearTimeout(ts); ts = setTimeout(() => { try { localStorage.setItem(CH, JSON.stringify(stato())); } catch { } }, 400); };
 const segna = () => { storia.push(JSON.stringify(S)); if (storia.length > 60) storia.shift(); futuro = []; };
@@ -104,7 +105,7 @@ $('b-centra').onclick = () => { scena.orb.pan.set(0, 0, 0); scena.orb.d = S.amb 
 const passo = d => { T = cl(T + d / S.fps, 0, S.dur); gioca = false; icona(); pannello(); disegna = true; }, salta = t => { T = t; gioca = false; icona(); pannello(); disegna = true; };
 $('b-zero').onclick = () => salta(0); $('b-ind').onclick = () => passo(-1); $('b-av').onclick = () => passo(1); $('b-kp').onclick = () => salta(S.cam.findLast(k => k.t < T - .02)?.t ?? 0); $('b-kn').onclick = () => salta(S.cam.find(k => k.t > T + .02)?.t ?? S.dur);
 $('b-key').onclick = () => AZ.fissa(); $('b-segui').onclick = () => AZ.insegui(); $('g-ruota').onclick = () => AZ.modo('ruota'); $('g-sposta').onclick = () => AZ.modo('sposta'); $('b-play').onclick = () => { tab = 'playblast'; pannello(); $('corpo').scrollTop = 0; }; $('lay').onchange = e => { E.lay = e.target.value; $('palco').dataset.lay = E.lay; salva(); misura(); }; $('mosse').onchange = e => { const v = e.target.value; e.target.value = ''; if (v) AZ.mossa(v); };
-addEventListener('keydown', e => { if (e.target.closest('textarea,input,button')) return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } if (!e.ctrlKey && !e.metaKey) { if (e.key === 'e') AZ.modo('ruota'); if (e.key === 'w') AZ.modo('sposta'); } if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? $('b-ripeti').click() : $('b-annulla').click(); } });
+addEventListener('keydown', e => { if (e.target.closest('textarea,input,button,select,dialog')) return; if (e.key === ' ') { e.preventDefault(); $('play').click(); } if (!e.ctrlKey && !e.metaKey) { if (e.key === 'e') AZ.modo('ruota'); if (e.key === 'w') AZ.modo('sposta'); } if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); e.shiftKey ? $('b-ripeti').click() : $('b-annulla').click(); } });
 
 // ---------- gesti
 function gesti(el, giu, muovi, due, su) { const P = new Map(); let d0, m0; el.onpointerdown = e => { if (e.target.closest('button')) return; el.setPointerCapture(e.pointerId); P.set(e.pointerId, [e.clientX, e.clientY]); if (P.size === 1) giu(e); else d0 = null; }; el.onpointermove = e => { const a = P.get(e.pointerId); if (!a) return; const b = [e.clientX, e.clientY]; if (P.size === 1) muovi(b[0] - a[0], b[1] - a[1], e); P.set(e.pointerId, b); if (P.size === 2) { const [p, q] = [...P.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]), m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2]; if (d0) due(d0 / d, m[0] - m0[0], m[1] - m0[1]); d0 = d; m0 = m; } }; el.onpointerup = el.onpointercancel = e => { P.delete(e.pointerId); if (!P.size) su(e); }; el.addEventListener('wheel', e => { e.preventDefault(); due(Math.exp(cl(e.deltaY, -60, 60) * .004), 0, 0, true); }, { passive: false }); }
@@ -155,26 +156,62 @@ gesti($('set'), e => {
 // ---------- testo
 const IDEE = ['Due persone parlano a un tavolo in una stanza, di sera, solo una lampada. Primo piano che gira lentamente intorno a lei, 50mm', 'Una donna cammina nel vicolo sotto la pioggia, di notte, luce neon rosa. La seguiamo di spalle in steadicam, poi la superiamo', 'La camera più bassa e meno tremolio', 'Drone sul deserto al tramonto: un uomo cammina solo, partiamo vicini e ci allontaniamo in alto'];
 let ferma = null; const dici = (t, err) => { const n = $('nota'); n.hidden = !t; n.textContent = t; n.className = err ? 'err' : ''; $('idee').hidden = !!t; };
-$('idee').innerHTML = IDEE.map((t, i) => `<button type="button" data-i="${i}">${t}</button>`).join(''); $('idee').onclick = e => { const b = e.target.closest('button'); if (b) { $('frase').value = IDEE[b.dataset.i]; $('frase').focus(); salva(); } };
-const ERR = { not_granted: 'Per capire le frasi l’app deve poter usare Claude. Ricarica la pagina e dai il permesso, oppure usa i comandi qui sotto.', sampling_disabled: 'Claude non è disponibile per questo account. I comandi a mano funzionano.', rate_limited: 'Troppe richieste o limite del piano raggiunto. Riprova più tardi.', session_expired: 'Sessione scaduta: accedi di nuovo a Claude.', refused: 'Claude non ha accettato questa richiesta. Prova a riscriverla.', cancelled: 'Fermato. La scena non è cambiata.' };
+$('idee').innerHTML = IDEE.map((t, i) => `<button type="button" data-i="${i}">${t}</button>`).join(''); $('idee').onclick = e => { const b = e.target.closest('button'); if (b) { $('frase').value = IDEE[b.dataset.i]; alza(); $('frase').focus(); salva(); } };
+const ERR = { not_granted: 'Per capire le frasi l’app deve poter usare Claude. Ricarica la pagina e dai il permesso, oppure usa i comandi qui sotto.', sampling_disabled: 'Claude non è disponibile per questo account. I comandi a mano funzionano.', rate_limited: 'Troppe richieste o limite del piano raggiunto. Riprova più tardi.', session_expired: 'Sessione scaduta: accedi di nuovo a Claude.', refused: 'Claude non ha accettato questa richiesta. Prova a riscriverla.', cancelled: 'Fermato. La scena non è cambiata.',
+  chiave: 'La chiave API non è valida. Controlla di averla copiata tutta.', credito: 'Il credito API è finito o non è attivo. Si ricarica dal sito del servizio.', limite: 'Troppe richieste, oppure limite del tuo account raggiunto. Aspetta un minuto e riprova.', permesso: 'Questa chiave non ha il permesso di usare il servizio o il modello scelto.', modello: 'Il modello o l’indirizzo non esiste per questa chiave. Scegline un altro da LLM, in alto.', occupato: 'Il servizio è sovraccarico o ha un problema. Riprova tra poco.', rete: 'Il servizio non risponde. Controlla la connessione. Se il modello gira sul tuo computer, deve essere acceso e accettare richieste dal browser (CORS).', indirizzo: 'L’indirizzo non va bene. Deve iniziare con https://, oppure con http:// se è sul tuo computer o nella tua rete.', forma: 'La risposta del modello non era utilizzabile. La scena non è cambiata: riprova o scegli un altro modello.', tagliato: 'La risposta era troppo lunga ed è stata interrotta. La scena non è cambiata.', vuotom: 'Collegato, ma non trovo modelli adatti con questa chiave.' };
+const spiega = x => x?.code === 'http' ? 'Il servizio ha rifiutato la richiesta: ' + x.message : ERR[x?.code] || 'Qualcosa è andato storto. La scena non è cambiata: riprova.';
+function alza() { const f = $('frase'), m = $('fo'); f.style.height = ''; m.className = ''; if (f.value && f.scrollHeight > f.clientHeight + 2) { m.className = 'alto'; f.style.height = Math.max(118, f.scrollHeight + 2) + 'px'; } }
+
+// ---------- LLM
+const dentro = () => !!window.claude?.use, llm = () => dentro() ? { prov: 'dentro' } : M.config();
+let mio = null; // il testo scritto prima di «Migliora prompt»
+const pensa = si => { $('manda').textContent = si ? 'Ferma' : 'Crea'; $('b-migl').disabled = $('b-orig').disabled = $('frase').readOnly = si; if (!si) ferma = null; };
+const dimentica = () => { mio = null; $('b-orig').hidden = true; };
+async function domanda(q, vuoleJson, c, onText) {
+  if (dentro()) { const s = await window.claude.use('sample'); if (!s) throw { code: 'assente' }; if (c.signal.aborted) throw { code: 'cancelled' }; const r = await s.json(vuoleJson ? q : q + '\n\nRispondi SOLO con un oggetto JSON {"testo":"..."}.', { signal: c.signal, cache: false, onText: ({ text }) => onText(text) }); return vuoleJson ? r : String(r?.testo || ''); }
+  const t = await M.chiedi(M.config(), q, { signal: c.signal, onText }); return vuoleJson ? M.json(t) : t;
+}
+$('b-migl').onclick = async () => {
+  const f = $('frase').value.trim(); if (ferma) return; if (!f) { dici('Scrivi prima cosa vuoi vedere, anche in poche parole.'); return $('frase').focus(); } if (/"ops"\s*:/.test(f)) return dici('Questa è una risposta già pronta: premi Crea.'); if (!llm()) return apriLlm(true);
+  const c = ferma = new AbortController(); pensa(true); dici('Miglioro il prompt…');
+  try { const t = (await domanda(L.migliora(S, f.slice(0, 4000), T), false, c, () => { })).replace(/^["“«\s]+|["”»\s]+$/g, '').slice(0, 4000); if (c.signal.aborted) throw { code: 'cancelled' }; if (!t) throw { code: 'forma' }; mio ??= f; $('frase').value = t; $('b-orig').hidden = false; salva(); dici('Rileggilo e correggilo se serve, poi premi Crea. La scena non è ancora cambiata.'); } catch (x) { dici(spiega(x), 1); if (!x?.code) console.error(x); }
+  pensa(false); alza();
+};
+$('b-orig').onclick = () => { $('frase').value = mio; dimentica(); alza(); salva(); dici(''); $('frase').focus(); };
+function bottoneLlm() { const c = M.config(), b = $('b-llm'); b.hidden = dentro(); b.className = c ? 'b on' : 'b'; b.textContent = c ? 'LLM: ' + M.PROV[c.prov].nome.replace(/ \(.*/, '').replace('Altro o sul tuo Mac', c.modello) : '+ Aggiungi LLM'; }
+const statoLlm = (t, err) => { $('llm-s').textContent = t; $('llm-s').className = err ? 'err' : ''; };
+let cerca = null;
+function mostraLlm() { cerca?.abort(); const p = $('llm-p').value, i = M.PROV[p], c = M.config(p); $('llm-bl').hidden = p !== 'altro'; $('llm-b').value = c?.base || i.base || ''; $('llm-k').value = c?.chiave || ''; $('llm-k').placeholder = i.es; $('llm-a').hidden = !i.dove; if (i.dove) $('llm-a').href = i.dove; $('llm-r').checked = !!c?.ricorda; $('llm-via').hidden = !c; $('llm-ml').hidden = !c; if (c) modelliIn(c.lista || [c.modello], c.modello); $('llm-ok').textContent = c ? 'Aggiorna' : 'Collega'; statoLlm(c ? `Collegato con ${c.modello}.` : ''); }
+const modelliIn = (l, m) => { $('llm-m').innerHTML = l.map(x => `<option${x === m ? ' selected' : ''}>${esc(x)}</option>`).join(''); };
+function apriLlm(copia) { $('llm-p').value = M.config()?.prov || 'claude'; $('llm-cp').hidden = copia !== true; mostraLlm(); $('llm').showModal(); }
+$('llm-p').innerHTML = Object.entries(M.PROV).map(([k, v]) => `<option value="${k}">${v.nome}</option>`).join(''); $('llm-p').onchange = () => { const p = $('llm-p').value, c = M.config(p); if (c) { M.collega(c); bottoneLlm(); } mostraLlm(); };
+$('b-llm').onclick = apriLlm; $('llm-x').onclick = () => $('llm').close(); $('llm').onclose = () => { cerca?.abort(); $('llm-k').value = ''; }; $('llm').onkeydown = e => e.stopPropagation();
+$('llm-f').onsubmit = async e => {
+  e.preventDefault(); const p = $('llm-p').value, c = { prov: p, chiave: $('llm-k').value.trim(), ricorda: $('llm-r').checked, ...(p === 'altro' && { base: $('llm-b').value.trim() }) }; if (!c.chiave && p !== 'altro') { statoLlm('Incolla la chiave API.', 1); return $('llm-k').focus(); } if (/[^\x21-\x7e]/.test(c.chiave)) return statoLlm(ERR.chiave, 1);
+  cerca?.abort(); const g = cerca = new AbortController(); $('llm-ok').disabled = true; statoLlm('Provo il collegamento…');
+  try { const { lista, pref } = await M.modelli(c, g.signal); if (g.signal.aborted) return; const era = M.config(p)?.modello; M.collega({ ...c, lista, modello: lista.includes(era) ? era : pref }); bottoneLlm(); mostraLlm(); } catch (x) { if (!g.signal.aborted) { statoLlm(spiega(x).replace(' La scena non è cambiata: riprova', ' Riprova'), 1); if (!x?.code) console.error(x); } } finally { if (cerca === g) cerca = null; $('llm-ok').disabled = false; }
+};
+$('llm-m').onchange = () => { const c = M.config($('llm-p').value); if (c) { M.collega({ ...c, modello: $('llm-m').value }); bottoneLlm(); statoLlm(`Collegato con ${$('llm-m').value}.`); } };
+$('llm-via').onclick = () => { M.scollega($('llm-p').value); bottoneLlm(); mostraLlm(); statoLlm('Scollegato. La chiave è stata cancellata da questo browser.'); };
+$('llm-cp').onclick = async () => { try { await navigator.clipboard.writeText(L.migliora(S, $('frase').value.trim().slice(0, 4000), T)); $('llm').close(); dici('Richiesta copiata. Incollala in ChatGPT o Claude, poi incolla qui il testo che ti risponde.'); } catch { statoLlm('Non riesco a copiare: dai a questa pagina il permesso di usare gli appunti.', 1); } };
+bottoneLlm();
 $('fo').onsubmit = async e => {
   e.preventDefault(); if (ferma) return ferma.abort(); const f = $('frase').value.trim(); if (!f) return $('frase').focus();
   if (/"ops"\s*:/.test(f)) { try { applicaRisposta(JSON.parse(f.slice(f.indexOf('{'), f.lastIndexOf('}') + 1))); } catch (x) { fallito(x?.code ? x : { code: 'json' }); } return; }
-  if (!window.claude?.use) { const q = L.istruzioni(S, f.slice(0, 4000), T); try { await navigator.clipboard.writeText(q); $('frase').value = ''; salva(); dici('Richiesta copiata. Incollala in una chat di Claude, copia la sua risposta, incollala qui sopra e premi Crea.'); } catch { dici('Non riesco a copiare la richiesta: dai a questa pagina il permesso di usare gli appunti e riprova.', 1); } return; }
-  const c = ferma = new AbortController(); $('manda').textContent = 'Ferma'; dici('Sto pensando alla scena… di solito serve meno di un minuto.');
+  if (!llm()) { const q = L.istruzioni(S, f.slice(0, 4000), T); try { await navigator.clipboard.writeText(q); $('frase').value = ''; dimentica(); alza(); salva(); dici('Richiesta copiata. Incollala in una chat di Claude o ChatGPT, copia la risposta, incollala qui e premi Crea. Per evitare questo giro: + Aggiungi LLM, in alto.'); } catch { dici('Non riesco a copiare la richiesta: dai a questa pagina il permesso di usare gli appunti e riprova.', 1); } return; }
+  const c = ferma = new AbortController(); pensa(true); dici('Sto pensando alla scena… di solito serve meno di un minuto.');
   try {
-    const sample = await window.claude?.use?.('sample'); if (!sample) throw { code: 'assente' }; if (c.signal.aborted) throw { code: 'cancelled' };
-    const prima = JSON.stringify(S), r = await sample.json(L.istruzioni(S, f.slice(0, 4000), T), { signal: c.signal, cache: false, onText: ({ text }) => dici(`Costruisco la scena… ${(text.match(/"op"/g) || []).length} elementi`) });
-    if (JSON.stringify(S) !== prima) throw { code: 'mosso' }; applicaRisposta(r);
+    const prima = JSON.stringify(S), r = await domanda(L.istruzioni(S, f.slice(0, 4000), T), true, c, t => dici(`Costruisco la scena… ${(t.match(/"op"/g) || []).length} elementi`));
+    if (c.signal.aborted) throw { code: 'cancelled' }; if (JSON.stringify(S) !== prima) throw { code: 'mosso' }; applicaRisposta(r);
   } catch (x) { fallito(x); }
-  ferma = null; $('manda').textContent = 'Crea';
+  pensa(false);
 };
 function applicaRisposta(r) {
   const a = L.applica(S, r?.ops); if (!a.n) throw { code: 'vuoto', nota: r?.nota };
-    segna(); a.S.base = L.stop(a.S); S = a.S; if (a.n > 5) { T = 0; gioca = true; } scena.subito = 1; icona(); dopo(); $('frase').value = ''; salva(); dici((r.nota ? String(r.nota).slice(0, 500) : 'Fatto.') + (a.scarti.length ? ` Non sono riuscito ad applicare: ${a.scarti.slice(0, 4).join(', ')}.` : '') + (avv.length ? ` Attenzione: ${avv[0].w}.` : ''));
+    segna(); a.S.base = L.stop(a.S); S = a.S; if (a.n > 5) { T = 0; gioca = true; } scena.subito = 1; icona(); dopo(); $('frase').value = ''; dimentica(); alza(); salva(); dici((r.nota ? String(r.nota).slice(0, 500) : 'Fatto.') + (a.scarti.length ? ` Non sono riuscito ad applicare: ${a.scarti.slice(0, 4).join(', ')}.` : '') + (avv.length ? ` Attenzione: ${avv[0].w}.` : ''));
 }
-function fallito(x) { dici(x?.code === 'json' ? 'La risposta incollata non è completa. Copiala tutta, dalla prima all’ultima parentesi graffa.' : x?.code === 'assente' ? 'Qui Claude non risponde: apri la pagina dentro Claude, con il tuo account. I comandi a mano funzionano.' : x?.code === 'mosso' ? 'Hai cambiato la scena mentre pensavo, quindi non ho toccato nulla. Premi di nuovo Crea.' : x?.code === 'vuoto' ? (x.nota ? String(x.nota).slice(0, 400) : 'Non ho trovato nulla da cambiare. Prova a dirlo in un altro modo.') : ERR[x?.code] || 'Qualcosa è andato storto. La scena non è cambiata: riprova.', 1); if (!x?.code) console.error(x); }
-$('frase').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('fo').requestSubmit(); } }; $('frase').oninput = salva;
+function fallito(x) { dici(x?.code === 'json' ? 'La risposta incollata non è completa. Copiala tutta, dalla prima all’ultima parentesi graffa.' : x?.code === 'assente' ? 'Qui Claude non risponde: apri la pagina dentro Claude, con il tuo account. I comandi a mano funzionano.' : x?.code === 'mosso' ? 'Hai cambiato la scena mentre pensavo, quindi non ho toccato nulla. Premi di nuovo Crea.' : x?.code === 'vuoto' ? (x.nota ? String(x.nota).slice(0, 400) : 'Non ho trovato nulla da cambiare. Prova a dirlo in un altro modo.') : spiega(x), 1); if (!x?.code) console.error(x); }
+$('frase').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('fo').requestSubmit(); } }; $('frase').oninput = () => { alza(); salva(); };
 
 // ---------- playblast
 const pari = v => Math.round(v / 2) * 2; const misure = () => { const r = L.FMT[S.fmt]; return r >= 1 ? [pari(E.lato * r), E.lato] : [E.lato, pari(E.lato / r)]; };
