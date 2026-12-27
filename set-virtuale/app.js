@@ -244,7 +244,7 @@ let mio = null; // il testo scritto prima di «Migliora prompt»
 const pensa = si => { $('manda').textContent = si ? 'Ferma' : 'Crea'; $('b-migl').disabled = $('b-orig').disabled = $('frase').readOnly = si; if (!si) ferma = null; };
 const dimentica = () => { mio = null; $('b-orig').hidden = true; };
 async function domanda(q, vuoleJson, c, onText) {
-  if (dentro()) { const s = await window.claude.use('sample'); if (!s) throw { code: 'assente' }; if (c.signal.aborted) throw { code: 'cancelled' }; const r = await s.json(vuoleJson ? q : q + '\n\nRispondi SOLO con un oggetto JSON {"testo":"..."}.', { signal: c.signal, cache: false, onText: ({ text }) => onText(text) }); return vuoleJson ? r : String(r?.testo || ''); }
+  if (dentro()) { const s = await Promise.race([window.claude.use('sample'), new Promise(k => setTimeout(k, 1e4))]); if (!s) throw { code: 'assente' }; if (c.signal.aborted) throw { code: 'cancelled' }; const r = await s.json(vuoleJson ? q : q + '\n\nRispondi SOLO con un oggetto JSON {"testo":"..."}.', { signal: c.signal, cache: false, onText: ({ text }) => onText(text) }); return vuoleJson ? r : String(r?.testo || ''); }
   const t = await M.chiedi(M.config(), q, { signal: c.signal, onText }); return vuoleJson ? M.json(t) : t;
 }
 $('b-migl').onclick = async () => {
@@ -272,18 +272,20 @@ $('llm-via').onclick = () => { M.scollega($('llm-p').value); bottoneLlm(); mostr
 $('llm-cp').onclick = async () => { try { await navigator.clipboard.writeText(L.migliora(S, $('frase').value.trim().slice(0, 4000), T)); $('llm').close(); dici('Richiesta copiata. Incollala in ChatGPT o Claude, poi incolla qui il testo che ti risponde.'); } catch { statoLlm('Non riesco a copiare: dai a questa pagina il permesso di usare gli appunti.', 1); } };
 $('llm-cq').onclick = async () => { const f = $('frase').value.trim(); if (!f) return statoLlm('Scrivi prima la scena nel campo Descrivi.', 1); try { await navigator.clipboard.writeText(L.istruzioni(S, f.slice(0, 4000), T)); $('llm').close(); $('frase').value = ''; dimentica(); alza(); salva(); dici('Richiesta copiata. Incollala in una chat di Claude o ChatGPT, copia la risposta, incollala qui e premi Crea.'); } catch { statoLlm('Non riesco a copiare: dai a questa pagina il permesso di usare gli appunti.', 1); } };
 bottoneLlm();
+// Senza LLM: l'interprete interno, subito e senza rete
+function interno(f) {
+  const r = capisci(f, S); if (!r.ops.length) return dici('Non ho capito cosa cambiare. Prova così: «un uomo cammina nel bosco all’alba, primo piano». Per frasi libere collega un LLM con «+ Aggiungi LLM», in alto.', 1);
+  try { applicaRisposta({ ops: r.ops, nota: `Fatto. Ho capito: ${r.capito.join(', ')}.${r.note.length ? ' ' + r.note.join(' ') : ''} Il resto regolalo a mano, oppure collega un LLM.` }, true); } catch (x) { fallito(x); } return;
+}
 $('fo').onsubmit = async e => {
   e.preventDefault(); if (ferma) return ferma.abort(); const f = $('frase').value.trim(); if (!f) return $('frase').focus();
   if (/"ops"\s*:/.test(f)) { try { applicaRisposta(JSON.parse(f.slice(f.indexOf('{'), f.lastIndexOf('}') + 1))); } catch (x) { fallito(x?.code ? x : { code: 'json' }); } return; }
-  if (!llm()) { // senza LLM: l'interprete interno, subito e senza rete
-    const r = capisci(f, S); if (!r.ops.length) return dici('Non ho capito cosa cambiare. Prova così: «un uomo cammina nel bosco all’alba, primo piano». Per frasi libere collega un LLM con «+ Aggiungi LLM», in alto.', 1);
-    try { applicaRisposta({ ops: r.ops, nota: `Fatto. Ho capito: ${r.capito.join(', ')}.${r.note.length ? ' ' + r.note.join(' ') : ''} Il resto regolalo a mano, oppure collega un LLM.` }, true); } catch (x) { fallito(x); } return;
-  }
+  if (!llm()) return interno(f);
   const c = ferma = new AbortController(); pensa(true); dici('Sto pensando alla scena… di solito serve meno di un minuto.');
   try {
     const prima = JSON.stringify(S), r = await domanda(L.istruzioni(S, f.slice(0, 4000), T), true, c, t => dici(`Costruisco la scena… ${(t.match(/"op"/g) || []).length} elementi`));
     if (c.signal.aborted) throw { code: 'cancelled' }; if (JSON.stringify(S) !== prima) throw { code: 'mosso' }; applicaRisposta(r);
-  } catch (x) { fallito(x); }
+  } catch (x) { if (dentro() && ['assente', 'not_granted', 'sampling_disabled'].includes(x?.code)) { pensa(false); return interno(f); } fallito(x); }
   pensa(false);
 };
 function applicaRisposta(r, tieni) {
