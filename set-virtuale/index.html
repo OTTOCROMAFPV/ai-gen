@@ -24,7 +24,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
 #palco[data-lay=shot]{grid-template:minmax(0,1fr) minmax(0,1fr)/minmax(0,2.6fr) minmax(0,1fr)}#palco[data-lay=shot] #mir{grid-area:1/1/3/2}#palco[data-lay=shot] #set{grid-area:1/2}
 #palco[data-lay=solo]{grid-template:minmax(0,1fr)/minmax(0,1fr)}#palco[data-lay=solo] #mir{grid-area:1/1}#palco[data-lay=solo] #set,#palco[data-lay=solo] #pia{display:none}
 .ba{position:absolute;left:6px;top:6px;padding:2px 8px;border-radius:5px;font:700 12px/1.5 var(--mono);letter-spacing:.6px;pointer-events:none;color:#000;background:var(--ara)}#set .ba{background:var(--blu);color:#fff}#pia .ba{background:var(--ver)}
-#pl{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#pl,#gz{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .eti{position:absolute;left:10px;bottom:8px;font:700 12px var(--mono);text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none;display:flex;gap:4px 12px;flex-wrap:wrap}
 #nomi{position:absolute;inset:0;overflow:hidden;pointer-events:none}#nomi span{position:absolute;transform:translate(-50%,-100%);font-weight:600;font-size:13px;text-shadow:0 1px 3px #000,0 0 5px #000;white-space:nowrap}
 #pan{grid-row:2/4;grid-column:2;display:grid;grid-template-rows:auto minmax(0,1fr);border-left:1px solid var(--ln)}
@@ -33,7 +33,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
 .g>h3{margin:0 0 6px;font-size:13px;font-weight:600;color:var(--sof)}.r{display:flex;flex-wrap:wrap;gap:6px}
 .c{border:1px solid #3a3d48;background:#000;border-radius:8px;min-height:32px;padding:0 10px;font-weight:600;font-size:13px}.c:hover{background:#16181f}.c[aria-pressed=true]{background:var(--blu);border-color:var(--blu);color:#fff}
 .sl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;font-size:13px;font-weight:600}.sl input{grid-column:1/-1;width:100%;height:24px;margin:0;accent-color:var(--blu)}.sl output{font:400 13px var(--mono);color:var(--sof)}
-.due{display:grid;gap:10px}#corpo p{margin:0;font-size:13px;color:var(--sof)}#corpo p.av{color:#ffe3a6;background:#3c2a08;padding:8px 10px;border-radius:8px}
+.gm{position:absolute;right:8px;top:8px;background:#000c}.nu{display:grid;grid-template-columns:84px minmax(0,1fr) 68px 14px;align-items:center;gap:8px;min-height:32px;font-size:13px;font-weight:600}.nu input[type=range]{width:100%;margin:0;accent-color:var(--blu)}.nu input[type=number]{width:100%;height:28px;border:1px solid #3a3d48;border-radius:7px;background:#0d0e12;padding:0 4px 0 7px;font:400 13px var(--mono)}.nu span{color:var(--sof)}.due{display:grid;gap:10px}#corpo p{margin:0;font-size:13px;color:var(--sof)}#corpo p.av{color:#ffe3a6;background:#3c2a08;padding:8px 10px;border-radius:8px}
 .pr{background:#f4f4f2;border:0;color:#0a0a0c;border-radius:10px;min-height:44px;font-weight:700;font-size:15px;padding:0 18px}.so{display:inline-flex;align-items:center;gap:7px}.so i{width:13px;height:13px;border-radius:50%}
 #tl{grid-column:1;border-top:1px solid var(--ln);padding:8px 11px 9px;display:grid;gap:7px}
 #tempo{display:flex;align-items:center;gap:7px;flex-wrap:wrap}#play{min-width:96px}#orol{font:400 14px var(--mono);margin:0 6px;white-space:nowrap}
@@ -60,7 +60,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
   <div class="fi"><h1>STUDIO AI copia</h1><span id="tit"></span><span class="sp"></span>
    <button class="b" id="b-key" title="Fissa qui una posizione di camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 4 8 8-8 8-8-8z"/></svg>Set key</button>
    <select class="b" id="mosse" aria-label="Moves: movimento da qui alla posizione successiva"><option value="">Moves</option><option value="avvicina">Si avvicina</option><option value="allontana">Si allontana</option><option value="orbita">Gira intorno a destra</option><option value="orbitas">Gira intorno a sinistra</option><option value="supera">Passa dall’altra parte</option><option value="sale">Sale</option><option value="scende">Scende</option><option value="segue">Segue restando uguale</option></select>
-   <button class="b" id="b-segui" title="Rimetti il soggetto al centro in questa posizione"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg><span>Track subject</span></button>
+   <button class="b" id="b-segui" title="Acceso: la camera guarda sempre il soggetto. Spento: guarda un punto fermo."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg><span>Track subject</span></button>
    <button class="b" id="b-centra" title="Ricentra le viste dell’editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12a7 7 0 1 0 2.3-5.200M5 4v4h4"/></svg><span>Reset zoom</span></button></div>
   <div class="fi"><select class="b" id="lay" aria-label="Layout"><option value="editor">Layout: Editor</option><option value="shot">Layout: Final Shot grande</option><option value="solo">Layout: solo Final Shot</option></select><span class="sp"></span>
    <div class="mod" role="group" aria-label="Aspetto del Final Shot"><button id="m-luce">Con luce</button><button id="m-neutro">Neutro</button></div><span class="sp"></span>
@@ -69,7 +69,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
  </header>
  <section id="palco" aria-label="Viste">
   <canvas id="tela"></canvas>
-  <div id="set" aria-label="Editor 3D: trascina camera e soggetti, o lo sfondo per girare"><div id="nomi"></div><b class="ba">EDITOR: 3D</b></div>
+  <div id="set" aria-label="Editor 3D: trascina camera e soggetti, o lo sfondo per girare"><div id="nomi"></div><canvas id="gz"></canvas><b class="ba">EDITOR: 3D</b><div class="mod gm" role="group" aria-label="Comandi sulla camera"><button id="g-ruota" title="Ruota la camera (E)">Ruota</button><button id="g-sposta" title="Sposta la camera (W)">Sposta</button></div></div>
   <div id="mir" aria-label="Final Shot: trascina per panoramicare"><b class="ba">FINAL SHOT</b><div class="eti" id="hud"></div></div>
   <div id="pia" aria-label="Pianta: trascina camera e soggetti"><canvas id="pl"></canvas><b class="ba">EDITOR: PLAN</b></div>
   <div id="attesa"><p id="att">Carico il set…</p></div>
