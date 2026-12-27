@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8">
+<title>Set virtuale</title>
+<meta name="claude:search" content="Un set cinematografico in 3D per provare le inquadrature. Si descrive la scena a parole o si regolano a mano camera, ottiche, filtri, luci, soggetti e ambiente; in alto si vede il mirino, sotto il set con la camera e il suo supporto. Esporta un playblast MP4 per i generatori video o per le riprese. Previsualizzazione, storyboard, shot planner.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f2ed,#14211e);--ink:light-dark(#15231f,#eef2ec);--sof:light-dark(#56655f,#a5b6af);--ln:light-dark(#d5d5cb,#2c403a);--cp:light-dark(#fff,#1d2f2a);--or:#ff5a2b;--ort:light-dark(#b8330c,#ff9a76);--mat:#24564c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;overscroll-behavior:none}
+body{background:var(--bg);color:var(--ink);font:500 15px/1.35 Barlow,system-ui,sans-serif;overflow:hidden;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--or);outline-offset:1px}
+#app{height:100%;display:grid;grid-template-rows:minmax(0,1fr) auto minmax(150px,27%)}
+#palco{position:relative;display:grid;grid-template-rows:auto auto minmax(110px,1fr);background:#0f1614}
+#tela{position:absolute;inset:0;width:100%;height:100%;display:block}
+#mir,#set{position:relative;touch-action:none;user-select:none;-webkit-user-select:none}
+#mir{height:clamp(120px,56.25vw,46dvh);cursor:grab}
+#set{cursor:grab}
+.eti{position:absolute;left:10px;bottom:8px;color:#fff;font:600 14px 'Barlow Semi Condensed',sans-serif;text-shadow:0 1px 3px #000c;pointer-events:none;display:flex;gap:12px;flex-wrap:wrap}
+.mod{position:absolute;top:8px;right:8px;display:flex;background:#0c1412c9;border-radius:8px;overflow:hidden}
+.mod button{border:0;background:none;color:#fff;padding:0 12px;min-height:36px;font-size:14px}.mod [aria-pressed=true]{background:#fff;color:#14211e}
+.sb{position:absolute;right:8px;top:8px;display:grid;gap:6px}
+.sb button{border:0;border-radius:8px;background:#0c1412b5;color:#fff;min-height:36px;padding:0 12px;font-size:14px}
+#nomi span{position:absolute;transform:translate(-50%,-100%);color:#fff;font:600 13px 'Barlow Semi Condensed',sans-serif;text-shadow:0 1px 3px #000;pointer-events:none;white-space:nowrap}
+#tempo{position:relative;z-index:1;display:flex;align-items:center;gap:10px;padding:5px 12px 5px 8px;background:#15211e;color:#fff}
+#play{flex:none;width:44px;height:44px;border:0;border-radius:50%;background:#fff;color:#14211e;display:grid;place-items:center}#play svg{width:20px;height:20px}
+#pista{position:relative;flex:1;height:46px;touch-action:none;cursor:pointer}
+.tr{position:absolute;top:13px;height:6px;background:#53665f}.tr.no{background:#e8b01e}
+.tr b{position:absolute;top:10px;left:0;right:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 13px 'Barlow Semi Condensed',sans-serif;color:#dbe5df;padding-right:4px}
+#fatto{position:absolute;top:13px;left:0;height:6px;background:var(--or);pointer-events:none}
+.ch{position:absolute;top:9px;width:14px;height:14px;margin-left:-7px;transform:rotate(45deg);background:#f5c945;border:2px solid #15211e;pointer-events:none}
+#testa{position:absolute;top:2px;width:4px;height:28px;margin-left:-2px;border-radius:2px;background:#fff;pointer-events:none}
+#orol{flex:none;width:54px;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+#dire{padding:8px 10px 6px;border-bottom:1px solid var(--ln)}
+#dire form{display:flex;gap:8px}
+#frase{flex:1;height:44px;max-height:96px;resize:none;border:1.5px solid var(--sof);border-radius:10px;background:var(--cp);color:var(--ink);padding:10px 12px;font:500 16px/1.35 Barlow,sans-serif}
+#manda{flex:none;border:0;border-radius:10px;background:var(--or);color:#1c0a03;font-weight:700;padding:0 16px;min-height:44px}
+#nota{margin:6px 2px 0;font-size:14px;color:var(--sof);max-height:58px;overflow:auto}#nota.err{color:var(--ort)}
+#idee{display:flex;gap:6px;overflow-x:auto;margin-top:6px;scrollbar-width:none}
+#idee button,.c{border:1.5px solid var(--ln);background:var(--cp);border-radius:9px;min-height:40px;padding:0 12px;white-space:nowrap;font-weight:600;font-size:14px}
+#idee button{flex:none;font-weight:500}
+.c[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#pan{display:grid;grid-template-rows:auto minmax(0,1fr)}
+#tabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ln)}
+#tabs button{flex:1 0 auto;border:0;background:none;min-height:44px;padding:0 11px;font-weight:600;color:var(--sof);border-bottom:3px solid transparent}
+#tabs [aria-selected=true]{color:var(--ink);border-color:var(--or)}
+#corpo{overflow-y:auto;padding:12px;display:grid;gap:14px;align-content:start}
+.g>h3{margin:0 0 6px;font-size:14px;font-weight:600;color:var(--sof)}
+.r{display:flex;flex-wrap:wrap;gap:6px}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;font-size:14px;font-weight:600}.sl input{grid-column:1/-1;width:100%;height:34px;margin:0;accent-color:var(--or)}.sl output{font-variant-numeric:tabular-nums;color:var(--sof)}
+.due{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 18px}
+#corpo p{margin:0;font-size:14px;color:var(--sof)}#corpo p.av{color:var(--ink);background:light-dark(#fbe6a6,#5a4711);padding:8px 10px;border-radius:8px}
+.pr{background:var(--or);border:0;color:#1c0a03;border-radius:10px;min-height:48px;font-weight:700;font-size:16px;padding:0 18px}
+.so{display:inline-flex;align-items:center;gap:8px}.so i{width:14px;height:14px;border-radius:50%}
+#esp{position:fixed;inset:0;z-index:9;background:#0b1210f2;color:#fff;display:none;place-content:center;justify-items:center;gap:14px;padding:16px;overflow:auto}#esp.on{display:grid}
+#esp canvas,#esp video{max-width:min(92vw,900px);max-height:62dvh;background:#000;border-radius:6px}
+#esp progress{width:min(80vw,420px);height:12px;accent-color:var(--or)}#esp .r{justify-content:center}#esp .c{background:none;color:#fff;border-color:#fff8;min-height:48px}#esp p{margin:0;text-align:center;max-width:52ch}
+#attesa{position:absolute;inset:0;display:grid;place-content:center;text-align:center;color:#fff;z-index:2;background:#24564c;padding:20px}
+[hidden]{display:none!important}
+@media(min-width:900px){#app{grid-template:auto minmax(0,1fr)/minmax(0,1fr) 384px}#palco{grid-row:1/3;grid-template-rows:minmax(0,1.15fr) auto minmax(0,1fr)}#mir{height:auto}#dire,#pan{grid-column:2;border-left:1px solid var(--ln)}#frase{height:92px;max-height:none}#dire form{flex-wrap:wrap}#frase{flex:1 0 100%}#manda{flex:1}#nota{max-height:120px}#idee{flex-wrap:wrap}#idee button{flex:0 1 auto;white-space:normal;text-align:left;padding:6px 10px}#tabs{flex-wrap:wrap}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.min.js","mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.25.0/dist/bundles/mediabunny.min.mjs"}}</script>
+</head><body>
+<main id="app">
+ <section id="palco" aria-label="Mirino e set">
+  <canvas id="tela"></canvas>
+  <div id="mir" aria-label="Mirino: trascina per panoramicare"><div class="mod" role="group" aria-label="Aspetto del mirino"><button id="m-luce">Con luce</button><button id="m-neutro">Neutro</button></div><div class="eti" id="hud"></div></div>
+  <div id="tempo"><button id="play" aria-label="Riproduci"></button><div id="pista" role="slider" tabindex="0" aria-label="Tempo" aria-valuemin="0"></div><span id="orol"></span></div>
+  <div id="set" aria-label="Set visto da fuori"><div id="nomi"></div><div class="sb"><button id="b-centra">Centra</button><button id="b-annulla">Annulla</button><button id="b-ripeti">Ripeti</button></div></div>
+  <div id="attesa"><p id="att">Carico il set…</p></div>
+ </section>
+ <section id="dire"><form id="fo"><textarea id="frase" rows="1" placeholder="Descrivi la scena o cosa cambiare" aria-label="Descrivi la scena o cosa cambiare"></textarea><button id="manda">Crea</button></form><p id="nota" role="status" hidden></p><div id="idee"></div></section>
+ <section id="pan"><div id="tabs" role="tablist"></div><div id="corpo"></div></section>
+</main>
+<div id="esp" role="dialog" aria-label="Playblast"><p id="esp-t"></p><canvas id="esp-c"></canvas><video id="esp-v" controls playsinline loop hidden></video><progress id="esp-p" max="1" value="0"></progress><div class="r"><button class="pr" id="esp-s" hidden>Salva il video</button><button class="c" id="esp-x">Annulla</button></div></div>
+<script type="module" src="./app.js"></script>
+</body></html>

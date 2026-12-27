@@ -1,0 +1,216 @@
+// Calcolo puro: ottica, soggetti, camera, supporti, modifiche da testo. Unità: metri, secondi, mm per le ottiche.
+// Assi: x lato, y alto, z avanti. Direzione 0° = verso +z.
+export const SENS = { s16: ['Super 16', 12.52, 7.41], s35: ['Super 35', 24.89, 18.66], ff: ['Full frame', 36, 24], lf: ['Large format', 54.12, 25.58], tel: ['Smartphone', 9.8, 7.3] };
+export const FMT = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '1.85': 1.85, '2.39': 2.39 };
+export const FOCALI = [14, 18, 21, 24, 28, 35, 40, 50, 65, 75, 85, 100, 135];
+export const DIAFR = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
+// taglio: nome, quota di figura visibile, altezza a cui si punta
+export const TAGLI = { CL: ['Campo lungo', 4.2, .5], CM: ['Campo medio', 2.2, .5], FI: ['Figura intera', 1.2, .5], PA: ['Piano americano', .74, .66], MF: ['Mezza figura', .52, .77], PP: ['Primo piano', .28, .905], DT: ['Dettaglio', .14, .94] };
+export const LATI = { 0: 'Fronte', 40: 'Tre quarti', 90: 'Profilo', 140: 'Tre quarti dietro', 180: 'Spalle' };
+// supporto: nome, altezza min, max, velocità max, tremolio posizione, tremolio angolo, frequenza
+export const SUPP = {
+  treppiede: ['Treppiede', .4, 2, .05, 0, 0, 1], mano: ['A mano', .2, 2.1, 3, .022, .011, 1],
+  steadicam: ['Steadicam', .4, 2.1, 4, .02, .003, .35], dolly: ['Dolly', .3, 2.5, 2, 0, 0, 1],
+  gru: ['Gru', 0, 11, 4, .004, .001, .3], car: ['Camera car', .3, 4, 20, .006, .002, 2.5], drone: ['Drone', 1, 120, 15, .02, .003, .3]
+};
+export const AZIONI = { fermo: 'Fermo', cammina: 'Cammina', corre: 'Corre' };
+export const POSE = { piedi: ['In piedi', 1], seduto: ['Seduto', .75], ginocchio: ['In ginocchio', .75], accovacciato: ['Accovacciato', .62], sdraiato: ['Sdraiato', .2], indica: ['Indica', 1], conserte: ['Braccia conserte', 1] };
+export const METEO = { sereno: 'Sereno', coperto: 'Coperto', nebbia: 'Nebbia', pioggia: 'Pioggia', neve: 'Neve' };
+export const OGG = { tavolo: 'Tavolo', sedia: 'Sedia', letto: 'Letto', divano: 'Divano', porta: 'Porta', muro: 'Muretto', auto: 'Auto', albero: 'Albero', roccia: 'Roccia', lampione: 'Lampione', cassa: 'Cassa', volume: 'Volume' };
+export const LUCI = { pannello: 'Pannello morbido', faro: 'Faro', neon: 'Neon', lampada: 'Lampada' };
+export const COLORI = ['#3cc4e8', '#f2b632', '#e2557f', '#7ac74f', '#9a7bea', '#f07f3c'];
+
+const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { v = cl((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); };
+export { cl, ss };
+const lerp = (a, b, u) => a + (b - a) * u, R = Math.PI / 180;
+
+export const AMB = {
+  trincea: { nome: 'Trincea', x: .95, z: 45, h: 2.2, misure: 'corridoio lungo z, largo 2,4 m, pareti alte 2,3 m; fuori è un prato', g(x, z) { const a = Math.abs(x); return a < 1.2 ? 0 : lerp(0, 2.3, ss(1.2, 1.8, a)) + .3 * Math.exp(-(((a - 2.4) / .6) ** 2)) + (a > 2 ? .25 * Math.sin(x * .3 + z * .11) * ss(3, 9, a) : 0); } },
+  strada: { nome: 'Strada', x: 5.6, z: 60, h: 14, misure: 'strada lungo z, carreggiata 8 m, marciapiedi, palazzi a x ±6', g: () => 0 },
+  vicolo: { nome: 'Vicolo', x: 1.6, z: 40, h: 10, misure: 'vicolo lungo z, largo 3,8 m, muri a x ±1,9', g: () => 0 },
+  stanza: { nome: 'Stanza', x: 2.75, z: 3.75, h: 99, top: 2.6, misure: 'interno 6×8 m (x ±3, z ±4), alto 2,8 m, finestra sulla parete x=-3', g: () => 0 },
+  bosco: { nome: 'Bosco', x: 60, z: 60, h: 99, misure: 'aperto, radura libera |x|<3 lungo z, alberi intorno', g: (x, z) => .35 * Math.sin(x * .13) * Math.cos(z * .1) * ss(3, 9, Math.abs(x)) },
+  deserto: { nome: 'Deserto', x: 80, z: 80, h: 99, misure: 'dune aperte, piano entro 10 m dal centro', g: (x, z) => (2.2 * Math.sin(x * .06 + 1) * Math.sin(z * .045 + .6) + .35 * Math.sin(x * .21 + z * .16)) * ss(9, 32, Math.hypot(x, z)) },
+  studio: { nome: 'Studio', x: 9, z: 9, h: 99, misure: 'teatro di posa vuoto con fondale curvo a z=-8', g: () => 0 }
+};
+
+// ---------- ottica
+export function area(S) { const [, w, h] = SENS[S.sens], r = FMT[S.fmt] / S.ana; return w / h > r ? [h * r, h] : [w, w / r]; }
+export const vfov = (S, mm) => 2 * Math.atan(area(S)[1] / (2 * mm)) / R;
+export const hfov = (S, mm) => 2 * Math.atan(area(S)[0] * S.ana / (2 * mm)) / R;
+export function campo(S, mm, d) { const c = Math.hypot(...area(S)) / 1500, f = mm, D = Math.max(d * 1000, f * 1.5), H = f * f / (S.T * c) + f; return [H * D / (H + D - f) / 1000, D < H ? H * D / (H - (D - f)) / 1000 : Infinity]; }
+export const stop = S => 2 * Math.log2(2.8 / S.T) + Math.log2(S.iso / 800) - S.nd / .30103;
+
+// ---------- curve
+function tratto(K, t) { let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = K[i], b = K[i + 1] || a, u = b.t > a.t ? cl((t - a.t) / (b.t - a.t), 0, 1) : 0; return [i, u]; }
+function hermite(P, T, i, u) { // P: valori ai nodi, T: tempi
+  const n = P.length; if (n < 2) return P[0]; const h = T[i + 1] - T[i] || 1, m = j => j <= 0 ? (P[1] - P[0]) / (T[1] - T[0] || 1) : j >= n - 1 ? (P[n - 1] - P[n - 2]) / (T[n - 1] - T[n - 2] || 1) : (P[j + 1] - P[j - 1]) / (T[j + 1] - T[j - 1] || 1);
+  const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * P[i] + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * P[i + 1] + (u3 - u2) * h * m(i + 1);
+}
+
+// ---------- soggetti
+export function sPos(S, s, t) {
+  const K = s.keys; let x = K[0].x, z = K[0].z;
+  if (s.azione !== 'fermo' && K.length > 1) { const [i, u] = tratto(K, t), T = K.map(k => k.t); if (K.length === 2) { x = lerp(K[0].x, K[1].x, u); z = lerp(K[0].z, K[1].z, u); } else { x = hermite(K.map(k => k.x), T, i, u); z = hermite(K.map(k => k.z), T, i, u); } }
+  return [x, AMB[S.amb].g(x, z) + (s.y || 0), z];
+}
+export function sMoto(S, s, t) { // direzione (rad) e velocità
+  const a = sPos(S, s, Math.max(0, t - .04)), b = sPos(S, s, t + .04), dx = b[0] - a[0], dz = b[2] - a[2], v = Math.hypot(dx, dz) / (Math.min(t, .04) + .04);
+  if (v > .05) return [Math.atan2(dx, dz), v];
+  if (s.azione !== 'fermo' && s.keys.length > 1) { const K = s.keys, k = t < K[0].t + .1 ? [K[0], K[1]] : [K[K.length - 2], K[K.length - 1]]; if (Math.hypot(k[1].x - k[0].x, k[1].z - k[0].z) > .05) return [Math.atan2(k[1].x - k[0].x, k[1].z - k[0].z), 0]; }
+  return [(s.dir || 0) * R, 0];
+}
+const memo = new WeakMap();
+export function sStrada(S, s, t) { // metri percorsi: serve al passo
+  const id = JSON.stringify(s.keys) + S.amb; let m = memo.get(s);
+  if (!m || m.id !== id) { m = { id, d: [0] }; let p = sPos(S, s, 0); for (let i = 1; i <= 620; i++) { const q = sPos(S, s, i * .05); m.d.push(m.d[i - 1] + Math.hypot(q[0] - p[0], q[2] - p[2])); p = q; } memo.set(s, m); }
+  const f = cl(t / .05, 0, 619.99), i = f | 0; return lerp(m.d[i], m.d[i + 1], f - i);
+}
+export const sAlt = s => s.h * POSE[s.azione === 'fermo' ? s.posa : 'piedi'][1];
+
+// ---------- camera
+const sogg = (S, id) => S.sogg.find(s => s.id === id);
+export function mira(S, k, t) { const s = sogg(S, k.s); if (!s) return k.pt || [0, 1.5, 0]; const p = sPos(S, s, t); return [p[0], p[1] + sAlt(s) * (k.af ?? .8), p[2]]; }
+function base(S, t) {
+  const K = S.cam; if (K.length < 2) return K[0].p.slice(); const [i, u] = tratto(K, t), a = K[i], b = K[i + 1], T = K.map(k => k.t);
+  if (Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) < .02) return a.p.slice();
+  const s = a.s && a.s === b.s && sogg(S, a.s); // stesso soggetto: si interpola la distanza da lui, così il seguito è fluido
+  const o = K.map(k => s ? sPos(S, s, k.t) : [0, 0, 0]), q = s ? sPos(S, s, t) : [0, 0, 0];
+  return [0, 1, 2].map(c => hermite(K.map((k, j) => k.p[c] - o[j][c]), T, i, u) + q[c]);
+}
+const onda = (t, s) => Math.sin(t * 5.3 + s) * .5 + Math.sin(t * 8.9 + s * 2.3) * .3 + Math.sin(t * 2.1 + s * 3.7) * .6;
+export function cam(S, t) {
+  const K = S.cam, [i, u] = K.length > 1 ? tratto(K, t) : [0, 0], a = K[i], b = K[i + 1] || a, p = base(S, t), ua = ss(0, 1, u);
+  const v = (k) => { const m = mira(S, k, t), d = [m[0] - p[0], m[1] - p[1], m[2] - p[2]], l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l, l]; };
+  const A = v(a), B = v(b); let d = [0, 1, 2].map(c => lerp(A[c], B[c], ua)); const l = Math.hypot(...d) || 1; d = d.map(x => x / l);
+  const oa = a.off || [0, 0], ob = b.off || [0, 0]; let yaw = Math.atan2(-d[0], -d[2]) + lerp(oa[0], ob[0], ua), pit = Math.asin(cl(d[1], -1, 1)) + lerp(oa[1], ob[1], ua), roll = lerp(a.roll || 0, b.roll || 0, ua) * R;
+  const q = base(S, t + .05), vel = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, w = i ? ss(0, .5, t - a.t) : 1, X = SUPP[a.sup], Y = SUPP[(K[i - 1] || a).sup], tr = S.trem ?? 1;
+  const ap = lerp(Y[4], X[4], w) * tr, ar = lerp(Y[5], X[5], w) * tr, f = lerp(Y[6], X[6], w), passo = a.sup === 'mano' ? Math.min(1, vel / 2) * w * tr : 0;
+  p[0] += onda(t * f, 1) * ap; p[1] += onda(t * f, 7) * ap + Math.abs(Math.sin(t * 7.4)) * .035 * passo; p[2] += onda(t * f, 13) * ap;
+  yaw += onda(t * f, 21) * ar; pit += onda(t * f, 29) * ar + Math.sin(t * 14.8) * .005 * passo; roll += onda(t * f, 37) * ar * .7 + Math.sin(t * 7.4) * .006 * passo;
+  const mm = lerp(a.mm, b.mm, ua), foc = S.fuoco || lerp(A[3], B[3], ua);
+  return { p, yaw, pit, roll, mm, sup: a.sup, i, vel, foc: Math.max(.2, foc), s: u > .5 ? b.s : a.s };
+}
+// Posizione di camera da un'intenzione: soggetto, taglio, lato, altezza, focale. La distanza esce dall'ottica.
+export function risolvi(S, k) {
+  const E = AMB[S.amb], s = sogg(S, k.s) || S.sogg[0]; if (!s) return k;
+  const p = sPos(S, s, k.t), [a] = sMoto(S, s, k.t), hs = sAlt(s), T = TAGLI[k.taglio] || TAGLI.MF, af = k.taglio ? T[2] : (k.af ?? .8), my = hs * af, d = k.dist || hs * T[1] * k.mm / area(S)[1], alt = k.alt ?? my, dy = alt - my;
+  let hd = Math.abs(dy) > d * .85 ? Math.abs(dy) * .62 : Math.sqrt(d * d - dy * dy); hd = Math.max(hd, .35);
+  const g = a + (k.lato || 0) * R; let x = p[0] + Math.sin(g) * hd, z = p[2] + Math.cos(g) * hd, y = p[1] + alt;
+  if (E.top) y = Math.min(y, E.top);
+  if (alt < E.h) { const x2 = cl(x, -E.x, E.x); if (x2 !== x) { const dx = x2 - p[0], sg = Math.sign(Math.cos(g)) || 1; z = p[2] + sg * Math.sqrt(Math.max(hd * hd - dx * dx, .04)); x = x2; } z = cl(z, -E.z, E.z); }
+  y = Math.max(y, E.g(x, z) + .15);
+  return { t: k.t, p: [x, y, z], s: s.id, af, off: [0, 0], roll: k.roll || 0, mm: k.mm, sup: k.sup };
+}
+export function descrivi(S, k) { // dal punto camera alle parole
+  const s = sogg(S, k.s); if (!s) return { t: k.t, sup: k.sup, mm: k.mm, alt: +k.p[1].toFixed(2) };
+  const p = sPos(S, s, k.t), [a] = sMoto(S, s, k.t), m = mira(S, k, k.t), d = Math.hypot(k.p[0] - m[0], k.p[1] - m[1], k.p[2] - m[2]); let l = (Math.atan2(k.p[0] - p[0], k.p[2] - p[2]) - a) / R; l = ((l + 540) % 360) - 180;
+  const q = d * area(S)[1] / k.mm / sAlt(s); let t = 'CL'; for (const [n, v] of Object.entries(TAGLI)) if (Math.abs(Math.log(q / v[1])) < Math.abs(Math.log(q / TAGLI[t][1]))) t = n;
+  return { t: +k.t.toFixed(2), sup: k.sup, s: k.s, taglio: t, lato: Math.round(l), alt: +(k.p[1] - p[1]).toFixed(2), dist: +d.toFixed(2), mm: Math.round(k.mm) };
+}
+export function baseGru(S, i) {
+  const E = AMB[S.amb], a = S.cam[i], b = S.cam[i + 1] || a, m = [0, 1, 2].map(c => (a.p[c] + b.p[c]) / 2); let x, z;
+  if (S.amb === 'trincea') { x = 5.6; z = m[2] + 1; } else if (E.x < 6) { x = cl(m[0], -E.x + 1, E.x - 1); z = m[2] + (m[2] >= mira(S, a, a.t)[2] ? 6 : -6); } else { const n = mira(S, a, a.t), dx = m[0] - n[0], dz = m[2] - n[2], l = Math.hypot(dx, dz) || 1; x = m[0] + dx / l * 4 + dz / l * 4; z = m[2] + dz / l * 4 - dx / l * 4; }
+  return [x, E.g(x, z), z];
+}
+export function avvisi(S) {
+  const E = AMB[S.amb], out = []; S.cam.forEach((a, i) => {
+    const b = S.cam[i + 1]; if (!b && S.cam.length > 1) return; const t1 = b ? b.t : S.dur, X = SUPP[a.sup]; let w = ''; const G = a.sup === 'gru' && baseGru(S, i);
+    for (let j = 0; j <= 12 && !w; j++) {
+      const t = lerp(a.t, t1, j / 12) - (j === 12 ? .01 : 0), p = base(S, t), q = base(S, t + .05), v = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, g = E.g(p[0], p[2]), h = p[1] - g;
+      if (h < .05 || (p[1] < E.h && Math.abs(p[0]) > E.x + .3)) w = 'la camera entra in un muro o nel terreno';
+      else if (v > X[3] + .3) w = a.sup === 'treppiede' ? 'su treppiede la camera non può spostarsi' : `troppo veloce: ${v.toFixed(1)} m/s, il massimo è ${X[3]}`;
+      else if (G) { if (Math.hypot(p[0] - G[0], p[1] - G[1] - 2, p[2] - G[2]) > 10.5) w = 'la gru non arriva così lontano'; }
+      else if (h > X[2] + .1) w = `troppo in alto: ${h.toFixed(1)} m, il massimo è ${X[2]}`; else if (h < X[1] - .1) w = `troppo in basso: ${h.toFixed(1)} m, il minimo è ${X[1]}`;
+      for (const s of S.sogg) if (!w) { const c = sPos(S, s, t); if (Math.hypot(c[0] - p[0], c[2] - p[2]) < .28 && p[1] - c[1] < sAlt(s) + .1) w = `la camera attraversa ${s.nome}`; }
+    }
+    if (w) out.push({ i, t: a.t, w: `${X[0]}: ${w}` });
+  }); return out;
+}
+
+// ---------- modifiche (da testo o interne): ogni voce è controllata, le altre si scartano
+const num = (v, a, b, d) => { v = typeof v === 'string' ? parseFloat(v.replace(',', '.')) : v; return Number.isFinite(v) ? cl(v, a, b) : d; };
+const uno = (v, T, d) => { v = String(v ?? ''); return Object.hasOwn(T, v) ? v : d; };
+const nome = (v, d) => String(v ?? d).slice(0, 28);
+const vicino = (v, L, d) => { v = num(v, 0, 999, null); return v === null ? d : L.reduce((a, b) => Math.abs(b - v) < Math.abs(a - v) ? b : a); };
+export function vuota() { return { v: 1, amb: 'studio', ora: 12, meteo: 'sereno', soleDir: 0, fmt: '16:9', dur: 8, fps: 24, sens: 's35', ana: 1, T: 2.8, iso: 800, nd: 0, fuoco: 0, trem: 1, filtri: { diff: 0, pola: 0, grad: 0, tinta: 0 }, sogg: [], ogg: [], luci: [], cam: [] }; }
+const nid = (L, p) => { let i = 1; while (L.some(o => o.id === p + i)) i++; return p + i; };
+const PER = {
+  ambiente(S, o) { S.amb = uno(o.tipo, AMB, S.amb); S.meteo = uno(o.meteo, METEO, S.meteo); S.ora = num(o.ora, 0, 24, S.ora); S.soleDir = num(o.sole_dir, -180, 180, S.soleDir); },
+  formato(S, o) { S.fmt = uno(o.rapporto, FMT, S.fmt); const d = num(o.durata, 3, 30, S.dur); if (d !== S.dur) { const k = d / S.dur; for (const c of S.cam) c.t *= k; for (const s of S.sogg) for (const c of s.keys) c.t *= k; S.dur = d; } },
+  camera(S, o) { S.sens = uno(o.sensore, SENS, S.sens); S.ana = vicino(o.anamorfico, [1, 1.3, 1.5, 1.8, 2], S.ana); S.T = vicino(o.T, DIAFR, S.T); S.iso = num(o.iso, 100, 6400, S.iso); S.trem = num(o.tremolio, 0, 3, S.trem); if (o.fuoco !== undefined) S.fuoco = o.fuoco === 'segui' ? 0 : num(o.fuoco, .2, 100, S.fuoco); },
+  filtri(S, o) { const F = S.filtri; S.nd = num(o.nd, 0, 2.1, S.nd); F.diff = num(o.diffusione, 0, 1, F.diff); F.pola = num(o.polarizzatore, 0, 1, F.pola); F.grad = num(o.graduato, 0, 1, F.grad); F.tinta = num(o.tinta, -1, 1, F.tinta); },
+  soggetto(S, o) {
+    let s = sogg(S, o.id); if (!s) { if (S.sogg.length >= 34) throw 'troppi soggetti'; s = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.sogg, 's'), nome: 'Soggetto', colore: COLORI[S.sogg.filter(x => !x.comp).length % COLORI.length], h: 1.75, azione: 'fermo', posa: 'piedi', dir: 0, comp: false, keys: [{ t: 0, x: 0, z: 0 }] }; S.sogg.push(s); }
+    s.nome = nome(o.nome, s.nome); if (/^#[0-9a-f]{6}$/i.test(o.colore)) s.colore = o.colore; s.h = num(o.h, .8, 2.2, s.h); s.y = num(o.y, 0, 20, s.y || 0); s.azione = uno(o.azione, AZIONI, s.azione); s.posa = uno(o.posa, POSE, s.posa); s.dir = num(o.dir, -360, 360, s.dir); if (typeof o.comparsa === 'boolean') s.comp = o.comparsa;
+    let P = Array.isArray(o.percorso) ? o.percorso : o.x !== undefined || o.z !== undefined ? [{ t: 0, x: o.x ?? s.keys[0].x, z: o.z ?? s.keys[0].z }] : null;
+    if (P) { const E = AMB[S.amb]; P = P.slice(0, 12).map(k => ({ t: num(k.t, 0, S.dur, 0), x: num(k.x, -90, 90, null), z: num(k.z, -90, 90, null) })).filter(k => k.x !== null && k.z !== null).sort((a, b) => a.t - b.t).filter((k, i, L) => !i || k.t - L[i - 1].t > .05); if (E.x < 7 && !s.y) P.forEach(k => { const m = S.amb === 'trincea' ? 1.05 : E.x; k.x = cl(k.x, -m, m); k.z = cl(k.z, -E.z, E.z); }); if (!P.length) throw 'percorso non valido'; s.keys = P; }
+    if (s.azione !== 'fermo' && s.keys.length < 2) s.azione = 'fermo'; if (s.keys.length > 1 && s.azione === 'fermo') { if (o.percorso) s.azione = 'cammina'; else s.keys = [s.keys[0]]; }
+  },
+  togli(S, o) { const n = S.sogg.length + S.ogg.length + S.luci.length; for (const L of ['sogg', 'ogg', 'luci']) S[L] = S[L].filter(x => x.id !== o.id); if (n === S.sogg.length + S.ogg.length + S.luci.length) throw 'non trovo ' + nome(o.id, '?'); for (const k of S.cam) if (k.s === o.id) { k.s = S.sogg[0]?.id; if (!k.s) k.pt = [0, 1.5, 0]; } for (const l of S.luci) if (l.s === o.id) l.s = undefined; },
+  oggetto(S, o) { let g = S.ogg.find(x => x.id === o.id); if (!g) { if (S.ogg.length >= 40) throw 'troppi oggetti'; const t = uno(o.tipo, OGG, 'volume'); g = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.ogg, 'o'), tipo: t, nome: OGG[t], x: 0, z: 0, y: 0, rot: 0, w: 1, h: 1, d: 1 }; S.ogg.push(g); } g.tipo = uno(o.tipo, OGG, g.tipo); g.nome = nome(o.nome, g.nome); g.x = num(o.x, -90, 90, g.x); g.z = num(o.z, -90, 90, g.z); g.y = num(o.y, 0, 30, g.y); g.rot = num(o.rot, -360, 360, g.rot); g.w = num(o.w, .02, 40, g.w); g.h = num(o.h, .02, 40, g.h); g.d = num(o.d, .02, 40, g.d); if (/^#[0-9a-f]{6}$/i.test(o.colore)) g.colore = o.colore; },
+  luce(S, o) { let l = S.luci.find(x => x.id === o.id); if (!l) { if (S.luci.length >= 4) throw 'al massimo 4 luci nel prototipo'; l = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.luci, 'l'), tipo: 'pannello', x: 2, y: 2.2, z: 2, K: 5600, pot: 50 }; S.luci.push(l); } l.tipo = uno(o.tipo, LUCI, l.tipo); l.x = num(o.x, -40, 40, l.x); l.y = num(o.y, .1, 20, l.y); l.z = num(o.z, -40, 40, l.z); l.K = num(o.K, 2000, 10000, l.K); l.pot = num(o.potenza, 0, 100, l.pot); if (sogg(S, o.s)) l.s = o.s; if (/^#[0-9a-f]{6}$/i.test(o.colore)) l.colore = o.colore; },
+  inquadrature(S, o) { const L = (Array.isArray(o.posizioni) ? o.posizioni : []).slice(0, 14).map(k => chiave(S, k, null)).filter(Boolean).sort((a, b) => a.t - b.t).filter((k, i, A) => !i || k.t - A[i - 1].t > .1); if (!L.length) throw 'nessuna posizione di camera valida'; L[0].t = 0; S.cam = L; },
+  posizione(S, o) { const t = num(o.t, 0, S.dur, null); if (t === null) throw 'manca il tempo'; const i = S.cam.findIndex(k => Math.abs(k.t - t) < .15); if (o.elimina) { if (i < 0 || S.cam.length < 2) throw 'posizione non trovata'; S.cam.splice(i, 1); S.cam[0].t = 0; return; } const old = i >= 0 ? S.cam[i] : null, k = chiave(S, { ...o, t: old ? old.t : t }, old || nuova(S, t)); if (i >= 0) S.cam[i] = k; else { S.cam.push(k); S.cam.sort((a, b) => a.t - b.t); } },
+  tutte(S, o) { S.cam = S.cam.map(k => chiave(S, { ...o, t: k.t, ...(o.alt_piu !== undefined ? { alt: descrivi(S, k).alt + num(o.alt_piu, -20, 20, 0) } : {}) }, k)); }
+};
+export function nuova(S, t) { const c = cam({ ...S, trem: 0 }, t), k = S.cam[c.i]; return { ...structuredClone(k), t, p: c.p, mm: c.mm, s: c.s ?? k.s }; }
+function chiave(S, o, old) {
+  const t = num(o.t, 0, S.dur, 0), mm = num(o.mm, 8, 300, old?.mm ?? 35), sup = uno(o.sup, SUPP, old?.sup ?? 'treppiede'), roll = num(o.rollio, -45, 45, old?.roll ?? 0);
+  if (!S.sogg.length) return { ...(old || { p: [0, 1.6, 5], pt: [0, 1.4, 0], off: [0, 0] }), t, mm, sup, roll };
+  const geo = ['taglio', 'lato', 'alt', 'dist', 's'].some(c => o[c] !== undefined); if (old && !geo) return { ...old, t, mm, sup, roll };
+  const D = old ? descrivi(S, old) : {}, k = { t, mm, sup, roll, s: sogg(S, o.s) ? o.s : old?.s ?? S.sogg[0].id, lato: num(o.lato, -360, 360, D.lato ?? 0), alt: num(o.alt, .1, 120, old && !o.taglio ? D.alt : o.taglio && old && Math.abs(D.lato) < 999 && D.alt > 2.2 ? D.alt : undefined), taglio: uno(o.taglio, TAGLI, old ? undefined : 'MF'), dist: num(o.dist, .3, 200, undefined), af: old?.af };
+  if (!k.taglio && !k.dist) { if (o.mm !== undefined) k.taglio = D.taglio; else k.dist = D.dist; }
+  return risolvi(S, k);
+}
+export function applica(S0, ops) {
+  const S = structuredClone(S0), scarti = []; let n = 0; const ord = ['ambiente', 'formato', 'camera', 'filtri', 'togli', 'soggetto', 'oggetto', 'luce', 'inquadrature', 'tutte', 'posizione'];
+  const L = (Array.isArray(ops) ? ops : []).slice(0, 90).filter(o => { if (o && Object.hasOwn(PER, o.op)) return true; scarti.push(nome(o?.op, 'voce senza nome')); return false; }).sort((a, b) => ord.indexOf(a.op) - ord.indexOf(b.op));
+  for (const o of L) { const b = structuredClone(S); try { PER[o.op](S, o); n++; } catch (e) { Object.assign(S, b); scarti.push(typeof e === 'string' ? e : o.op); } }
+  if (!S.cam.length) S.cam = [chiave(S, { t: 0, taglio: 'FI' }, null)];
+  return { S, n, scarti };
+}
+export function riassunto(S) { return { ambiente: { tipo: S.amb, ora: S.ora, meteo: S.meteo }, formato: { rapporto: S.fmt, durata: S.dur }, camera: { sensore: S.sens, anamorfico: S.ana, T: S.T, iso: S.iso, tremolio: S.trem, fuoco: S.fuoco || 'segui' }, filtri: { nd: S.nd, diffusione: S.filtri.diff, polarizzatore: S.filtri.pola, graduato: S.filtri.grad, tinta: S.filtri.tinta }, soggetti: S.sogg.map(s => ({ id: s.id, nome: s.nome, h: s.h, azione: s.azione, posa: s.posa, dir: s.dir, comparsa: s.comp, colore: s.colore, percorso: s.keys })), oggetti: S.ogg, luci: S.luci.map(l => ({ ...l, potenza: l.pot })), posizioni: S.cam.map(k => descrivi(S, k)) }; }
+export function istruzioni(S, frase, t) {
+  return `Sei l'assistente di regia di un set virtuale 3D. L'utente descrive in italiano una scena o una correzione. Rispondi SOLO con un oggetto JSON {"ops":[...],"nota":"..."}.
+"nota": una o due frasi brevi in italiano, chiare: cosa hai fatto e quali dettagli hai deciso tu.
+Unità: metri, secondi, gradi, mm. x = lato, z = avanti. Direzione 0 = guarda verso +z, 90 = verso +x, 180 = verso -z.
+
+Operazioni (metti solo i campi che servono):
+{"op":"ambiente","tipo":${Object.keys(AMB).map(k => `"${k}"`).join('|')},"ora":0-24,"meteo":${Object.keys(METEO).map(k => `"${k}"`).join('|')},"sole_dir":gradi}
+{"op":"formato","rapporto":"16:9"|"9:16"|"1:1"|"1.85"|"2.39","durata":3-30}
+{"op":"camera","sensore":"s16"|"s35"|"ff"|"lf"|"tel","anamorfico":1|1.3|1.5|1.8|2,"T":1.4-22,"iso":100-6400,"tremolio":0-3 (1 normale),"fuoco":"segui" oppure metri}
+{"op":"filtri","nd":0-2.1,"diffusione":0-1,"polarizzatore":0-1,"graduato":0-1,"tinta":-1 freddo..1 caldo}
+{"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s)
+{"op":"oggetto","id":"...","tipo":${Object.keys(OGG).map(k => `"${k}"`).join('|')},"nome":"...","x":m,"z":m,"y":m,"rot":gradi,"w":m,"h":m,"d":m,"colore":"#rrggbb"}  (se una cosa non è in elenco usa "volume" con nome e misure reali, e dillo nella nota; w,h,d valgono per volume, muro e cassa)
+{"op":"luce","id":"...","tipo":"pannello"|"faro"|"neon"|"lampada","x":m,"y":m,"z":m,"K":2000-10000,"potenza":0-100,"colore":"#rrggbb","s":"id soggetto da illuminare"}  (massimo 4; sole e cielo ci sono già)
+{"op":"togli","id":"..."}
+{"op":"inquadrature","posizioni":[P,...]}  sostituisce tutto il movimento di camera
+{"op":"posizione", ...P}  cambia o aggiunge una sola posizione al tempo t; con "elimina":true la toglie
+{"op":"tutte", campi di P senza t}  cambia tutte le posizioni; "alt_piu":m alza (+) o abbassa (-) rispetto a ora
+P = {"t":s,"sup":${Object.keys(SUPP).map(k => `"${k}"`).join('|')},"s":"id soggetto","taglio":${Object.entries(TAGLI).map(([k, v]) => `"${k}" (${v[0].toLowerCase()})`).join('|')},"lato":0 fronte, 40 tre quarti, 90 profilo, 180 spalle (negativo = altro lato),"alt":altezza camera da terra in m,"mm":focale,"dist":m,"rollio":gradi}
+
+Regole:
+- NON calcolare la posizione della camera: indica taglio, lato, altezza e focale, la distanza la calcola l'app.
+- "sup" vale da quella posizione fino alla successiva. Per ogni movimento servono almeno due posizioni. La prima è a t=0, l'ultima alla durata.
+- Per girare intorno a un soggetto metti una posizione ogni 60-90 gradi di "lato".
+- "Più basso", "più largo" e simili si riferiscono alla camera, salvo che sia chiaro altro. "Più largo" = taglio più ampio. Una correzione di camera senza tempo vale per tutte le posizioni, o per quella vicina al cursore se l'utente dice "qui".
+- Se la frase corregge la scena attuale, cambia SOLO ciò che cita. Se descrive una scena nuova, togli i soggetti, gli oggetti e le luci che non servono più e ricrea tutto, comprese le "inquadrature".
+- Soggetti e oggetti non si sovrappongono e stanno dentro l'ambiente. Chi siede ha una sedia nello stesso punto. Due persone che parlano stanno a 0.8-1.5 m e si guardano (dir).
+- Usa comparse (comparsa:true) per la folla, fino a 25.
+
+Ambienti: ${Object.entries(AMB).map(([k, v]) => `${k}: ${v.misure}`).join('; ')}.
+Cursore ora a ${t.toFixed(1)} s. Scena attuale:
+${JSON.stringify(riassunto(S))}
+
+Richiesta dell'utente:
+${frase}`;
+}
+const F = (t, sup, taglio, lato, alt, mm = 35) => ({ t, sup, taglio, lato, alt, mm });
+export const INIZIO = [
+  { op: 'ambiente', tipo: 'trincea', ora: 7.2, meteo: 'nebbia', sole_dir: 40 }, { op: 'formato', rapporto: '16:9', durata: 12 },
+  { op: 'soggetto', id: 'soldato', nome: 'Soldato', azione: 'corre', percorso: [{ t: 0, x: -.25, z: -14 }, { t: 12, x: -.25, z: 16 }] },
+  ...[[-11, 'piedi', 90], [-8.2, 'seduto', 90], [-6.9, 'seduto', 80], [-3, 'piedi', 100], [-.4, 'accovacciato', 90], [3.4, 'piedi', 60], [6.6, 'seduto', 90], [9.7, 'piedi', 95], [12.2, 'ginocchio', 90], [15.4, 'piedi', 140], [18.8, 'piedi', 180], [21, 'seduto', 100]].map(([z, posa, dir], i) => ({ op: 'soggetto', id: 'c' + i, nome: 'Comparsa ' + (i + 1), comparsa: true, x: -1, z, posa, dir })),
+  { op: 'oggetto', id: 'k1', tipo: 'cassa', x: 1, z: 19, w: .5, h: .4, d: .7 },
+  { op: 'inquadrature', posizioni: [F(0, 'gru', 'CL', 8, 5.2), F(4, 'gru', 'PA', 12, 1.75), F(5, 'mano', 'MF', 14, 1.6), F(7.2, 'mano', 'PP', 62, 1.6), F(8.6, 'steadicam', 'MF', 128, 1.65), F(12, 'steadicam', 'FI', 176, 1.9)] }
+];

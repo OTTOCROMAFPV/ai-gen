@@ -2,6 +2,9 @@
 
 "Set virtuale" è un nome provvisorio. Le voci segnate **[mia]** sono scelte del progettista, non richieste esplicite.
 
+> **Cambio di direzione, 27 dicembre 2026.** Si lavora sull'app locale che l'utente ha già sul Mac, non su una pagina dentro Claude.
+> Restano validi ottica, filtri, luci, testo e playblast. `set-virtuale/` è solo un prototipo da cui riprendere i pezzi.
+
 ## Intento
 
 Decidere come inquadrare una scena prima di rifarla con l'AI o dal vero: camera, ottica, filtri, luci,
