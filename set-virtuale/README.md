@@ -20,4 +20,4 @@ Provato: calcoli sulla scena iniziale, sette ambienti, modifiche applicate con r
 (H.264, 1280×720, 24 fps, 72 fotogrammi per 3 s).
 Provato anche come file unico aperto dal disco in Chromium. Non provato: frasi vere con Claude, Safari, Mac, telefono.
 LLM: provati con risposte simulate collegamento, «Migliora prompt», «Crea», errori e cancellazione della chiave per i quattro servizi; con i server veri
-di Claude e Gemini solo il rifiuto di una chiave finta. Non provato: una risposta vera, OpenAI e un modello locale.
+di Claude, OpenAI e Gemini solo il rifiuto di una chiave finta. Non provato: una risposta vera e un modello locale.
