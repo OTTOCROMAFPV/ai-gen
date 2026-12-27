@@ -1,4 +1,5 @@
 // Collegamento facoltativo a un modello linguistico con la chiave di chi usa l'app. La chiave resta nel browser e va solo al servizio scelto.
+import { locale, sessione } from './memoria.js';
 const ORA = 'set-virtuale-llm';
 export const PROV = {
   claude: { nome: 'Claude', dove: 'https://platform.claude.com/settings/keys', es: 'sk-ant-…' },
@@ -10,9 +11,9 @@ const no = (code, msg) => Object.assign(Error(msg || code), { code });
 
 // ---------- memoria: di norma solo fino alla chiusura della scheda, sul disco soltanto se richiesto
 const leggi = d => { try { return JSON.parse(d.getItem(ORA)) || {}; } catch { return {}; } }, scrivi = (d, o) => { try { d.setItem(ORA, JSON.stringify(o)); } catch { } };
-export function config(p) { const a = leggi(localStorage), b = leggi(sessionStorage), q = p || b.att || a.att, c = b[q] || a[q]; return c && PROV[q] ? { ...c, prov: q, ricorda: !b[q] } : null; }
-export function collega({ prov, ricorda, ...c }) { scollega(prov); for (const d of [localStorage, sessionStorage]) { const o = leggi(d); if ((d === localStorage) === !!ricorda) o[prov] = c; if (d === sessionStorage || ricorda) o.att = prov; scrivi(d, o); } }
-export function scollega(prov) { for (const d of [localStorage, sessionStorage]) { const o = leggi(d); delete o[prov]; if (o.att === prov) delete o.att; scrivi(d, o); } }
+export function config(p) { const a = leggi(locale), b = leggi(sessione), q = p || b.att || a.att, c = b[q] || a[q]; return c && PROV[q] ? { ...c, prov: q, ricorda: !b[q] } : null; }
+export function collega({ prov, ricorda, ...c }) { scollega(prov); for (const d of [locale, sessione]) { const o = leggi(d); if ((d === locale) === !!ricorda) o[prov] = c; if (d === sessione || ricorda) o.att = prov; scrivi(d, o); } }
+export function scollega(prov) { for (const d of [locale, sessione]) { const o = leggi(d); delete o[prov]; if (o.att === prov) delete o.att; scrivi(d, o); } }
 
 // ---------- chiamate
 const LOCALE = /^(localhost|127\.0\.0\.1|\[::1\]|[\w-]+\.local|10\.[\d.]+|192\.168\.[\d.]+)$/;

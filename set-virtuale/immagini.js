@@ -1,4 +1,5 @@
 // Immagini di riferimento: gli originali stanno nel browser (IndexedDB), la scena ne tiene solo i codici. Più uno zip senza compressione.
+import { locale } from './memoria.js';
 const OK = ['image/png', 'image/jpeg', 'image/webp'], MAX = 4096, vive = new Map(), url = new Map();
 let db = null;
 const apri = () => db ||= new Promise(r => { try { const q = indexedDB.open('set-virtuale-immagini', 1); q.onupgradeneeded = () => q.result.createObjectStore('img'); q.onsuccess = () => r(q.result); q.onerror = () => r(null); } catch { r(null); } });
@@ -14,7 +15,7 @@ export async function metti(file) {
 export async function prendi(id) { if (!vive.has(id)) { const o = await fai('readonly', s => s.get(id)).catch(() => null); if (o?.dati) vive.set(id, o.dati); } return vive.get(id) || null; }
 export async function mostra(radice) { for (const e of radice.querySelectorAll('img[data-img]:not([src])')) { const id = e.dataset.img, b = await prendi(id); if (b) { if (!url.has(id)) url.set(id, URL.createObjectURL(b)); e.src = url.get(id); } else { e.closest('.mi')?.classList.add('persa'); e.alt = 'Immagine non trovata in questo browser'; } } }
 /** Toglie le immagini che nessuna scena salvata usa più, se hanno più di un giorno. */
-export async function spazza() { try { let t = ''; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k.startsWith('set-virtuale')) t += localStorage.getItem(k); } if (!t) return; const K = await fai('readonly', s => s.getAllKeys()) || []; for (const id of K) if (!t.includes(id)) { const o = await fai('readonly', s => s.get(id)); if (Date.now() - o.quando > 864e5) await fai('readwrite', s => s.delete(id)); } } catch (e) { console.warn(e); } }
+export async function spazza() { try { let t = ''; for (let i = 0; i < locale.length; i++) { const k = locale.key(i); if (k.startsWith('set-virtuale')) t += locale.getItem(k); } if (!t) return; const K = await fai('readonly', s => s.getAllKeys()) || []; for (const id of K) if (!t.includes(id)) { const o = await fai('readonly', s => s.get(id)); if (Date.now() - o.quando > 864e5) await fai('readwrite', s => s.delete(id)); } } catch (e) { console.warn(e); } }
 
 export const inTesto = b => new Promise((si, no) => { const r = new FileReader(); r.onload = () => si(r.result); r.onerror = no; r.readAsDataURL(b); });
 export function daTesto(t) { const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(t); if (!m) throw new Error('immagine'); return new Blob([Uint8Array.from(atob(m[2]), c => c.charCodeAt(0))], { type: m[1] }); }
