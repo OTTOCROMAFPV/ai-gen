@@ -92,15 +92,21 @@ $('idee').innerHTML = IDEE.map((t, i) => `<button type="button" data-i="${i}">${
 const ERR = { not_granted: 'Per capire le frasi l’app deve poter usare Claude. Ricarica la pagina e dai il permesso, oppure usa i comandi qui sotto.', sampling_disabled: 'Claude non è disponibile per questo account. I comandi a mano funzionano.', rate_limited: 'Troppe richieste o limite del piano raggiunto. Riprova più tardi.', session_expired: 'Sessione scaduta: accedi di nuovo a Claude.', refused: 'Claude non ha accettato questa richiesta. Prova a riscriverla.', cancelled: 'Fermato. La scena non è cambiata.' };
 $('fo').onsubmit = async e => {
   e.preventDefault(); if (ferma) return ferma.abort(); const f = $('frase').value.trim(); if (!f) return $('frase').focus();
+  if (/"ops"\s*:/.test(f)) { try { applicaRisposta(JSON.parse(f.slice(f.indexOf('{'), f.lastIndexOf('}') + 1))); } catch (x) { fallito(x?.code ? x : { code: 'json' }); } return; }
+  if (!window.claude?.use) { const q = L.istruzioni(S, f.slice(0, 4000), T); try { await navigator.clipboard.writeText(q); $('frase').value = ''; salva(); dici('Richiesta copiata. Incollala in una chat di Claude, copia la sua risposta, incollala qui sopra e premi Crea.'); } catch { dici('Non riesco a copiare la richiesta: dai a questa pagina il permesso di usare gli appunti e riprova.', 1); } return; }
   const c = ferma = new AbortController(); $('manda').textContent = 'Ferma'; dici('Sto pensando alla scena… di solito serve meno di un minuto.');
   try {
     const sample = await window.claude?.use?.('sample'); if (!sample) throw { code: 'assente' }; if (c.signal.aborted) throw { code: 'cancelled' };
     const prima = JSON.stringify(S), r = await sample.json(L.istruzioni(S, f.slice(0, 4000), T), { signal: c.signal, cache: false, onText: ({ text }) => dici(`Costruisco la scena… ${(text.match(/"op"/g) || []).length} elementi`) });
-    if (JSON.stringify(S) !== prima) throw { code: 'mosso' }; const a = L.applica(S, r?.ops); if (!a.n) throw { code: 'vuoto', nota: r?.nota };
-    segna(); a.S.base = L.stop(a.S); S = a.S; if (a.n > 5) { T = 0; gioca = true; } scena.subito = 1; icona(); dopo(); $('frase').value = ''; salva(); dici((r.nota ? String(r.nota).slice(0, 500) : 'Fatto.') + (a.scarti.length ? ` Non sono riuscito ad applicare: ${a.scarti.slice(0, 4).join(', ')}.` : '') + (avv.length ? ` Attenzione: ${avv[0].w}.` : ''));
-  } catch (x) { dici(x?.code === 'assente' ? 'Qui Claude non risponde: apri la pagina dentro Claude, con il tuo account. I comandi a mano funzionano.' : x?.code === 'mosso' ? 'Hai cambiato la scena mentre pensavo, quindi non ho toccato nulla. Premi di nuovo Crea.' : x?.code === 'vuoto' ? (x.nota ? String(x.nota).slice(0, 400) : 'Non ho trovato nulla da cambiare. Prova a dirlo in un altro modo.') : ERR[x?.code] || 'Qualcosa è andato storto. La scena non è cambiata: riprova.', 1); if (!x?.code) console.error(x); }
+    if (JSON.stringify(S) !== prima) throw { code: 'mosso' }; applicaRisposta(r);
+  } catch (x) { fallito(x); }
   ferma = null; $('manda').textContent = 'Crea';
 };
+function applicaRisposta(r) {
+  const a = L.applica(S, r?.ops); if (!a.n) throw { code: 'vuoto', nota: r?.nota };
+    segna(); a.S.base = L.stop(a.S); S = a.S; if (a.n > 5) { T = 0; gioca = true; } scena.subito = 1; icona(); dopo(); $('frase').value = ''; salva(); dici((r.nota ? String(r.nota).slice(0, 500) : 'Fatto.') + (a.scarti.length ? ` Non sono riuscito ad applicare: ${a.scarti.slice(0, 4).join(', ')}.` : '') + (avv.length ? ` Attenzione: ${avv[0].w}.` : ''));
+}
+function fallito(x) { dici(x?.code === 'json' ? 'La risposta incollata non è completa. Copiala tutta, dalla prima all’ultima parentesi graffa.' : x?.code === 'assente' ? 'Qui Claude non risponde: apri la pagina dentro Claude, con il tuo account. I comandi a mano funzionano.' : x?.code === 'mosso' ? 'Hai cambiato la scena mentre pensavo, quindi non ho toccato nulla. Premi di nuovo Crea.' : x?.code === 'vuoto' ? (x.nota ? String(x.nota).slice(0, 400) : 'Non ho trovato nulla da cambiare. Prova a dirlo in un altro modo.') : ERR[x?.code] || 'Qualcosa è andato storto. La scena non è cambiata: riprova.', 1); if (!x?.code) console.error(x); }
 $('frase').onkeydown = e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); $('fo').requestSubmit(); } }; $('frase').oninput = salva;
 
 // ---------- playblast

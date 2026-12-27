@@ -1,6 +1,8 @@
 # Set virtuale: prototipo
 
-Prova da cui riprendere i pezzi, non un prodotto finito. Si apre servendo la cartella (`npx serve set-virtuale`).
+Prova da cui riprendere i pezzi, non un prodotto finito. Si apre servendo la cartella, oppure come file unico con un doppio clic:
+`node pacchetto.mjs <node_modules con three 0.181.2, mediabunny 1.25.0, esbuild> "Set virtuale.html"`.
+Fuori da Claude il testo passa dagli appunti: l'app copia la richiesta, si incolla in una chat e si riporta la risposta.
 
 - `logica.js`: calcolo puro, senza dipendenze. Sensori, focali, anamorfiche, profondità di campo, esposizione in stop,
   distanza della camera a partire dal taglio, supporti con limiti e tremolio, avvisi, modifiche da testo controllate (`applica`, `istruzioni`).
@@ -9,4 +11,4 @@ Prova da cui riprendere i pezzi, non un prodotto finito. Si apre servendo la car
 
 Provato: calcoli sulla scena iniziale, sette ambienti, modifiche applicate con risposte simulate, annulla, export neutro
 (H.264, 1280×720, 24 fps, 72 fotogrammi per 3 s).
-Non provato: frasi vere con Claude, telefono, iPhone. Difetto noto: in strada e vicolo la vista del set può finire dentro i palazzi.
+Provato anche come file unico aperto dal disco in Chromium. Non provato: frasi vere con Claude, Safari, Mac, telefono.
