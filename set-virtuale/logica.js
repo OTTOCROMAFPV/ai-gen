@@ -61,6 +61,12 @@ export function sMoto(S, s, t) { // direzione (rad) e velocità
   if (s.azione !== 'fermo' && s.keys.length > 1) { const K = s.keys, k = t < K[0].t + .1 ? [K[0], K[1]] : [K[K.length - 2], K[K.length - 1]]; if (Math.hypot(k[1].x - k[0].x, k[1].z - k[0].z) > .05) return [Math.atan2(k[1].x - k[0].x, k[1].z - k[0].z), 0]; }
   return [(s.dir || 0) * R, 0];
 }
+/** Percorso sul marciapiede della strada: a coppie affiancate, tra i lampioni e i palazzi. Con «opposti» i dispari vanno sull'altro lato. */
+export function marciapiede(i, n, dur, corre, opposti) {
+  const l = opposti && i % 2 ? -1 : 1, k = opposti ? i >> 1 : i, soli = (opposti ? Math.ceil((n - (i % 2)) / 2) : n) < 2, d = (corre ? 3 : 1.35) * dur / 2, z = -(k >> 1) * 1.2, x = l * (soli ? 5.1 : k % 2 ? 4.8 : 5.4);
+  return [{ t: 0, x, z: z - d }, { t: dur, x, z: z + d }];
+}
+export const ALTO_MARC = .12;
 /** Percorso di chi attraversa da un lato all'altro (lungo x): in fila, oppure i dispari in senso opposto. */
 export function traversata(amb, i, n, dur, corre, opposti, z = 0) {
   const m = Math.min(AMB[amb].x - .15, 5.4), v = corre ? 3 : 1.35, dv = opposti && i % 2 ? -1 : 1, fila = opposti ? i >> 1 : i, quanti = opposti ? Math.ceil(n / 2) : n, coda = Math.min(1.1 * (quanti - 1), m), L = Math.min(2 * m - coda, v * 1.35 * dur), a = -(L + coda) / 2 + coda - (quanti > 1 ? fila * coda / (quanti - 1) : 0), T = Math.min(dur, L / (v * .8));
