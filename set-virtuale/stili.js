@@ -31,10 +31,10 @@ float e=max(abs(iz(u-X)+iz(u+X)-2.*c),abs(iz(u+Y)+iz(u-Y)-2.*c))/c;vec3 n=b.rgb*
 float P=max(gente(b.a),max(max(gente(l.a),gente(q.a)),max(gente(t.a),gente(g.a))));float w=step(.02,max(max(abs(b.a-l.a),abs(b.a-q.a)),max(abs(b.a-t.a),abs(b.a-g.a))))*P;return vec3(smoothstep(.03,.08,e),smoothstep(.12,.35,d),w);}
 void main(){vec3 a=texture(tA,v).rgb;float y=dot(a,vec3(.2126,.7152,.0722)),s=max(a.r,max(a.g,a.b))-min(a.r,min(a.g,a.b));vec3 g=y*vec3(1.03,1.,.94)*1.12;if(st<.5)g=mix(g,a,smoothstep(.06,.16,s));
 vec3 c=g;if(st>4.5){float q=0.;for(int i=0;i<4;i++){vec2 u=v+px*vec2(float(i&1)-.5,float(i>>1)-.5);q+=pow(clamp(1.-log(max(1./iz(u),dn.x)/dn.x)/log(dn.y/dn.x),0.,1.),1.25);}c=vec3(pow(q*.25,2.2));}else if(st>.5&&st<2.5){vec3 S=vec3(0.);for(int i=0;i<4;i++){vec2 u=v+px*vec2(float(i&1)-.5,float(i>>1)-.5);vec4 b=texture(tB,u);float d=1./iz(u),p=gente(b.a);vec3 k;
-if(st<1.5){vec3 e=lin(u,1.6);k=p>.5?vec3(.93,.92,.9):g;k=mix(k,vec3(.03),p*e.x*.4);k=mix(k,vec3(.02),e.z*.95);}
+if(st<1.5){vec3 e=lin(u,1.6);k=p>.5?vec3(.93,.92,.9):g;k=mix(k,vec3(.03),p*max(e.x,e.y*.8)*.5);k=mix(k,vec3(.02),e.z*.95);}
 else{vec3 e=lin(u,1.),f=lin(u,1.8);float w=(1.-p)*max(e.x,e.y*.75)*mix(.72,.16,smoothstep(6.,90.,d));
 if(p<.5&&b.a>.95){vec3 n=normalize(vm*(b.rgb*2.-1.));if(n.y>.96){vec4 q=ip*vec4(u*2.-1.,texture(tD,u).r*2.-1.,1.);vec2 z=q.xz/q.w,m=abs(fract(z/2.)-.5)*2.,h=max(fwidth(z),1e-4);vec2 L=1.-smoothstep(vec2(0.),h*1.3,m);float t=step(.35,fract((L.x>L.y?z.y:z.x)*2.));w=max(w,max(L.x,L.y)*t*.34*(1.-smoothstep(10.,45.,d)));}}
-k=vec3(1.)*mix(1.,.015,w);k=mix(k,vec3(.02),p*f.x*.4);k=mix(k,vec3(.004),f.z);}S+=k;}c=S*.25;}
+k=vec3(1.)*mix(1.,.015,w);k=mix(k,vec3(.02),p*max(f.x,f.y*.8)*.5);k=mix(k,vec3(.004),f.z);}S+=k;}c=S*.25;}
 else if(st>2.5&&st<3.5){float m=0.;for(int i=0;i<40;i++){float r=sqrt((float(i)+.5)/40.)*.016,t=float(i)*2.39996;m+=gente(texture(tB,v+vec2(cos(t)/asp,sin(t))*r).a);}c=mix(g,vec3(.4,.39,.44),smoothstep(0.,1.,m/40.)*.88);}
 c=clamp(c,0.,1.);o=vec4(mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c)),1.);}`;
 const N = ['pillole', 'matita', 'inchiostro', 'fantasmi', 'vuoto', 'profondita'];

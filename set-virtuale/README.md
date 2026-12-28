@@ -21,6 +21,8 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `stili.js`: i sei stili del playblast (pillole, matita, inchiostro, fantasmi, set vuoto, depth map).
 - `modelli.js`: 68 modelli pronti (scene, azione, piani sequenza, prodotto); `modelli/`: le anteprime animate, 12 fotogrammi in una griglia 4×3.
   Ogni modello apre una scena nuova. Dopo una modifica a un modello la sua anteprima va rifatta.
+- `mani.js`: mani snodate e braccia che raggiungono la presa. Un luogo dichiara dove ci si può aggrappare in `userData.prese`
+  (cavi e ringhiere); senza un cavo vicino, chi lo tiene ne ha uno suo.
 - `mosse.js`: le mosse di camera pronte per tutta la scena.
 - `corredo.js`: camere e filtri tra cui scegliere, con testo inglese ed effetto nel mirino.
 - `scena.js`: three.js. Ambienti, manichini, luci, meteo, sfocatura e filtri, aspetto neutro o con luce.
