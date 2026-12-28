@@ -1,5 +1,6 @@
 // Prompt per Seedance (in inglese) da usare insieme al playblast e alle immagini di personaggi e luogo. Calcolo puro, niente rete.
 import * as L from './logica.js';
+import { NUOVI } from './luoghi.js';
 import { CAMERE, FILTRI, montati } from './corredo.js';
 const TAGLI = { CL: 'wide shot', CM: 'medium-wide shot', FI: 'full shot', PA: 'knees-up shot', MF: 'medium shot', PP: 'close-up', DT: 'extreme close-up' };
 const SUPP = { treppiede: 'locked-off tripod', mano: 'handheld, light natural shake', steadicam: 'smooth Steadicam', dolly: 'smooth dolly', gru: 'crane', car: 'camera car', drone: 'low, agile drone' };
@@ -16,11 +17,14 @@ const AMB = {
   diga: ['a huge concrete dam in a barren desert', 'weathered cracked concrete, rusted railings and lamp posts, dry canyon rock, dusty desert floor', 'desert wind'],
   studio: ['a clean photo studio', 'seamless backdrop, smooth floor', 'quiet studio room tone']
 };
+for (const [k, v] of Object.entries(NUOVI)) AMB[k] = v.en;
 const METEO = { sereno: 'clear sky', coperto: 'overcast sky, soft flat light', nebbia: 'fog that softens the distance', pioggia: 'steady rain, wet surfaces', neve: 'falling snow', sabbia: 'a towering wall of sand and dust closing in, airborne grit and haze' };
 const COL = { cyan: [60, 196, 232], 'golden yellow': [242, 178, 50], pink: [226, 85, 127], green: [122, 199, 79], purple: [154, 123, 234], orange: [240, 127, 60], red: [215, 40, 40], blue: [50, 90, 220], brown: [120, 75, 45], white: [240, 240, 240], gray: [130, 130, 130], black: [20, 20, 20] };
 export const RATIO = { '16:9': '16:9', '9:16': '9:16', '1:1': '1:1', '1.85': '16:9', '2.39': '21:9' };
 
 const colore = h => { const c = [1, 3, 5].map(i => parseInt(String(h).slice(i, i + 2), 16)); return Object.entries(COL).map(([n, v]) => [n, v.reduce((a, x, i) => a + (x - c[i]) ** 2, 0)]).sort((a, b) => a[1] - b[1])[0][0]; };
+// Come appaiono le persone in ogni stile del playblast: [nome della figura, che cosa ignorare]. $ = colore.
+const FIGURE = { pillole: ['$ striped capsule (white dot = front)', 'capsule bodies, stripes, white dots, gray surfaces'], matita: ['white outlined figure', 'white fills, black outlines, gray surfaces'], inchiostro: ['white outlined figure in the line drawing', 'drawing lines, white fills, floor grid'], fantasmi: ['soft gray ghost silhouette', 'ghost silhouettes, blur, gray surfaces'], vuoto: ['', 'gray surfaces, low-poly shapes'] };
 const testo = (v, n) => String(v ?? '').replace(/[\s"]+/g, ' ').trim().slice(0, n);
 const frase = v => v && !/[.!?]$/.test(v) ? v + '.' : v;
 const codici = v => (Array.isArray(v) ? v : []).filter(x => /^i_[0-9a-f]{16}$/.test(x)).slice(0, 3);
@@ -50,24 +54,24 @@ const elenca = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' an
 
 /** o: { aspetto: 'neutro' | 'luce', crollo: [inizio, fine] | null } → { carica: [[tag, cosa, codice immagine]], avvisi, durata, rapporto, testo } */
 export function prompt(S, o = {}) {
-  const R = rif(S), P = S.sogg.filter(s => !s.comp), extra = S.sogg.length - P.length, A = AMB[S.amb], neutro = o.aspetto !== 'luce', dur = Math.max(4, Math.min(30, Math.round(S.dur)));
+  const R = rif(S), P = S.sogg.filter(s => !s.comp), extra = S.sogg.length - P.length, A = AMB[S.amb], neutro = o.aspetto !== 'luce', ST = FIGURE[o.aspetto], dur = Math.max(4, Math.min(30, Math.round(S.dur)));
   let n = 0; const tag = k => Array.from({ length: k }, () => '@Image' + ++n), carica = [['@Video1', 'il playblast di questa scena']], avvisi = [];
   const chi = P.map((s, i) => { const r = R.p[s.id], T = tag(r.img.length), nome = testo(s.nome, 28); T.forEach((t, j) => carica.push([t, `${nome}: ${VISTE[0][j]}`, r.img[j]])); if (!T.length && !r.descr) avvisi.push(`${nome} non ha né immagine né descrizione: Seedance deciderà l’aspetto.`); return { s, r, T, C: `Character ${i + 1}`, nome, col: colore(s.colore) }; });
   const TL = tag(R.luogo.img.length); TL.forEach((t, j) => carica.push([t, `location: ${VISTE[1][j]}`, R.luogo.img[j]]));
   if (S.dur !== dur) avvisi.push(S.dur < 4 ? 'Seedance parte da 4 secondi: allunga la scena.' : `Seedance usa secondi interi: imposta la scena a ${dur} s.`);
-  if (new Set(chi.map(c => c.col)).size < chi.length) avvisi.push('Due personaggi hanno colori simili: cambiali nella scheda Soggetti, così Seedance non li confonde.');
+  if ((!ST || o.aspetto === 'pillole') && new Set(chi.map(c => c.col)).size < chi.length) avvisi.push('Due personaggi hanno colori simili: cambiali nella scheda Soggetti, così Seedance non li confonde.');
   const di = s => chi.find(c => c.s.id === s), dove = p => S.amb === 'diga' ? (p[2] < 0 ? ' along the top of the dam' : ' across the open desert floor') : '';
   const fa = (s, t) => { const v = L.sMoto(S, s, t)[1]; return (v > 4 ? 'sprints' : v > 2 ? 'runs' : v > .15 ? 'walks' : POSE[s.azione === 'fermo' ? s.posa : 'piedi']) + (v > .15 ? dove(L.sPos(S, s, t)) : ''); };
 
-  const mappa = chi.map(c => `${neutro ? `${c.col} mannequin` : `mannequin in ${c.col}`} → ${c.C} ("${c.nome}")${c.T.length ? ', ' + c.T.join(' + ') : ', described below'}`);
-  if (extra) mappa.push(extra > 1 ? `${extra} khaki mannequins → background extras, each a different real person fitting the location` : '1 khaki mannequin → a background extra, a real person fitting the location');
+  const mappa = o.aspetto === 'vuoto' ? chi.map(c => `not visible in @Video1: add ${c.C} ("${c.nome}") following POSITIONS and TIMELINE${c.T.length ? ', ' + c.T.join(' + ') : ''}`) : ST ? chi.map(c => `${ST[0].replace('$', c.col)}${chi.length > 1 && o.aspetto !== 'pillole' ? `, ${posto(S, L.sPos(S, c.s, 0), 0)} at the start` : ''} → ${c.C} ("${c.nome}")${c.T.length ? ', ' + c.T.join(' + ') : ', described below'}`) : chi.map(c => `${neutro ? `${c.col} mannequin` : `mannequin in ${c.col}`} → ${c.C} ("${c.nome}")${c.T.length ? ', ' + c.T.join(' + ') : ', described below'}`);
+  if (extra) mappa.push(ST ? `${o.aspetto === 'vuoto' ? 'not visible in @Video1: add' : 'all other figures →'} ${extra} background extra${extra > 1 ? 's, each a different real person' : ', a real person'} fitting the location` : extra > 1 ? `${extra} khaki mannequins → background extras, each a different real person fitting the location` : '1 khaki mannequin → a background extra, a real person fitting the location');
   mappa.push(`${neutro ? 'gray set geometry' : 'simple 3D set'} → ${TL.length ? 'the location in ' + TL.join(' + ') : A[0] + ', described below'}`);
   const og = {}; for (const g of S.ogg) { const b = OGG[g.tipo], it = L.OGG[g.tipo], q = testo(g.nome, 28), k = q && q !== it ? `${g.tipo === 'volume' ? 'block' : b} → "${q}"` : `${b} shape → a real ${b}`; og[k] = (og[k] || 0) + 1; }
   for (const [k, q] of Object.entries(og)) mappa.push(k + (q > 1 ? ` (${q} of them)` : ''));
   if (o.crollo) mappa.push('breaking blocks and dust → the dam really collapsing: concrete slabs, rebar, dust plumes');
-  if (S.meteo === 'sabbia') mappa.push('dark rolling cloud mass → the sandstorm front');
+  if (S.meteo === 'sabbia') mappa.push(o.aspetto === 'inchiostro' ? 'not visible in @Video1: add the dark rolling sandstorm front' : 'dark rolling cloud mass → the sandstorm front');
 
-  const rifer = [`@Video1 — ${neutro ? 'an untextured gray 3D previs' : 'a rough 3D previs with simple lighting'}, used only for camera path, framing, blocking, body action and timing. Follow these exactly. Ignore its surfaces, flat colors, mannequin bodies, low-poly shapes and lighting.`];
+  const rifer = [`@Video1 — ${neutro ? 'an untextured gray 3D previs' : 'a rough 3D previs with simple lighting'}, used only for camera path, framing, blocking, body action and timing. Follow these exactly. Ignore its ${ST ? ST[1] : 'surfaces, flat colors, mannequin bodies, low-poly shapes'} and lighting.`]; if (ST) rifer[0] = rifer[0].replace(/an untextured gray 3D previs/, { inchiostro: 'a black and white line drawing of a 3D previs', vuoto: 'an untextured gray 3D previs of the empty set' }[o.aspetto] || 'an untextured gray 3D previs').replace('body action and timing', { pillole: 'facing direction and timing', vuoto: 'and timing' }[o.aspetto] || 'body action and timing').replace('blocking, and', 'and');
   for (const c of chi) if (c.T.length) rifer.push(`${c.T[0]} — ${c.C}: face, hair, build and wardrobe match this image 100%.` + (c.T[1] ? ` ${c.T[1]} — the same person's face, used for closer framings.` : '') + (c.T[2] ? ` ${c.T[2]} — another view of the same person.` : ''));
   if (TL.length) rifer.push(`${TL.join(', ')} — the location: take architecture, materials, textures and colors. Layout, distances and framing come from @Video1; the light follows LIGHT AND LOOK.`);
 
@@ -96,8 +100,8 @@ export function prompt(S, o = {}) {
     `ISO ${S.iso}${S.iso >= 3200 ? ', visible noise in the shadows' : ''}${S.nd ? `, ND ${S.nd.toFixed(1)}` : ''}, ${S.fps} fps${Math.abs(st) >= .4 ? `, ${st > 0 ? 'over' : 'under'}exposed by ${T1(Math.abs(st))} stops` : ''}.${S.fmt === '1.85' ? ' Composed for 1.85:1.' : S.fmt === '2.39' ? ' Composed for 2.39:1 widescreen.' : ''}`
   ].join(' ');
   const h = S.ora, ora = h < 5 || h >= 20.5 ? 'Night' : h < 7 ? 'Dawn, low cool light' : h < 10 ? 'Morning light' : h < 15 ? 'Midday, high sun' : h < 17.5 ? 'Late afternoon, low warm sun' : 'Sunset into dusk', F = S.filtri;
-  const luce = [ora + (S.amb === 'stanza' || S.amb === 'studio' ? ', interior' : ', ' + METEO[S.meteo])];
-  if (S.amb !== 'stanza' && S.amb !== 'studio' && (S.meteo === 'sereno' || S.meteo === 'sabbia')) { const az = ((h - 6) / 12 * 180 - 90 + S.soleDir) * Math.PI / 180, notte = ora === 'Night'; luce.push(`${notte ? 'Moonlight' : 'Sunlight'}: ${daDove(L.cam({ ...S, trem: 0 }, 0), [Math.sin(az), 0, Math.cos(az)])}`); }
+  const luce = [ora + (L.dentro(S.amb) ? ', interior' : ', ' + METEO[S.meteo])];
+  if (!L.dentro(S.amb) && (S.meteo === 'sereno' || S.meteo === 'sabbia')) { const az = ((h - 6) / 12 * 180 - 90 + S.soleDir) * Math.PI / 180, notte = ora === 'Night'; luce.push(`${notte ? 'Moonlight' : 'Sunlight'}: ${daDove(L.cam({ ...S, trem: 0 }, 0), [Math.sin(az), 0, Math.cos(az)])}`); }
   if (S.luci.length) luce.push(...S.luci.map((l, i) => `Light ${i + 1}: ${sorgente(S, l)}`));
   const quanto = v => v < .35 ? 'subtle ' : v > .8 ? 'strong ' : '', fil = []; if (F.diff >= .05) fil.push(quanto(F.diff) + 'soft diffusion, gentle glow on highlights'); if (F.pola >= .05) fil.push(quanto(F.pola) + 'polarizer, fewer reflections and deeper sky'); if (F.grad >= .05) fil.push(quanto(F.grad) + 'graduated ND, darkened sky'); if (Math.abs(F.tinta) >= .05) fil.push(`${quanto(Math.abs(F.tinta))}${F.tinta > 0 ? 'warm' : 'cool'} color grade`);
   for (const [k, v] of montati(S)) fil.push(quanto(v) + FILTRI[k][2]);
@@ -108,8 +112,8 @@ export function prompt(S, o = {}) {
   return { carica, avvisi, durata: dur, rapporto: RATIO[S.fmt], testo: [
     `Generate a new ${dur}-second ${RATIO[S.fmt]} photoreal live-action shot. Use @Video1 only as a motion and camera reference.`,
     B('WHAT THE PREVIS STANDS FOR', mappa), B('REFERENCES', rifer), B('SUBJECT AND WORLD', mondo), ...(blocchi.length ? [B('POSITIONS', blocchi)] : []), B('TIMELINE', [...scena, ...altri]), B('CAMERA', camera), B('LIGHT AND LOOK', luce.join('. ') + '.'), ...(fil.length ? [B('FILTERS AND COLOR', fil.map(x => '- ' + x[0].toUpperCase() + x.slice(1) + '.'))] : []),
-    B('MOVEMENT', 'Keep the action and timing of @Video1, performed by real bodies: natural weight, foot contact, breathing, moving cloth and hair. Do not copy stiff mannequin limbs.'),
+    B('MOVEMENT', o.aspetto === 'pillole' || o.aspetto === 'vuoto' ? 'Positions, speed, facing and timing follow the previs and TIMELINE; the body performance is free and natural: real weight, foot contact, breathing, moving cloth and hair.' : 'Keep the action and timing of @Video1, performed by real bodies: natural weight, foot contact, breathing, moving cloth and hair. Do not copy stiff mannequin limbs.'),
     B('AUDIO', `${audio.join(', ')}. No music, no dialogue.`.replace(/^./, c => c.toUpperCase())),
-    B('CONSTRAINTS', `${P.length ? `Exactly ${P.length} main character${P.length > 1 ? 's' : ''}${extra ? ` plus ${extra} extra${extra > 1 ? 's' : ''}` : ', nobody else'}. Stable identity from first to last frame. ` : extra ? '' : 'No people. '}${montati(S).some(([k]) => FILTRI[k][1] === 'Bianco e nero') ? 'Black and white image, real materials' : 'Full color and real materials'} everywhere: no gray clay, no mannequins. Stable textures. No text, no watermark.`)
+    B('CONSTRAINTS', `${P.length ? `Exactly ${P.length} main character${P.length > 1 ? 's' : ''}${extra ? ` plus ${extra} extra${extra > 1 ? 's' : ''}` : ', nobody else'}. Stable identity from first to last frame. ` : extra ? '' : 'No people. '}${montati(S).some(([k]) => FILTRI[k][1] === 'Bianco e nero') ? 'Black and white image, real materials' : 'Full color and real materials'} everywhere: no gray clay, no mannequins${ST ? `, no ${{ pillole: 'capsules or stripes', matita: 'outlined figures', inchiostro: 'drawn lines or grids', fantasmi: 'ghost shapes', vuoto: 'empty gray set' }[o.aspetto]}` : ''}. Stable textures. No text, no watermark.`)
   ].join('\n\n') };
 }

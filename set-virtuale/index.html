@@ -17,7 +17,7 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;to
 #barra h1{margin:0;font-size:17px;font-weight:700;letter-spacing:-.3px;white-space:nowrap}#tit{color:var(--sof);border-left:1px solid #3a3d48;padding-left:10px;margin-left:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #b-key{border-color:var(--ara)}#b-segui[aria-pressed=true]{border-color:var(--ver)}
 select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;border:0;min-height:40px;padding:0 22px;font-size:16px}
-.mod{display:flex;border:1px solid #3a3d48;border-radius:9px;overflow:hidden}.mod button{border:0;background:none;padding:0 12px;min-height:34px;font-weight:600;color:var(--sof)}.mod [aria-pressed=true]{background:var(--blu);color:#fff}
+#stili{width:min(1080px,94vw)}#st-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px;margin:14px 0}#st-l button{display:grid;gap:6px;text-align:left;padding:0;border:0;background:none;color:inherit;align-content:start}#st-l canvas{width:100%;display:block;border-radius:9px;outline:1px solid #3a3d48;background:#14151a}#st-l [aria-pressed=true] canvas{outline:3px solid var(--blu)}#st-l b{font-size:15px}#st-l span{color:var(--sof);font-size:13px;line-height:1.4}.mod{display:flex;border:1px solid #3a3d48;border-radius:9px;overflow:hidden}.mod button{border:0;background:none;padding:0 12px;min-height:34px;font-weight:600;color:var(--sof)}.mod [aria-pressed=true]{background:var(--blu);color:#fff}
 #palco{position:relative;display:grid;gap:3px;background:#08090c;grid-template:minmax(0,2fr) minmax(0,1fr)/minmax(0,2.1fr) minmax(0,1fr)}
 #tela{position:absolute;inset:0;width:100%;height:100%;display:block}
 #set,#mir,#pia{position:relative;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;overflow:hidden}
@@ -63,12 +63,12 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
  <header id="barra">
   <div class="fi"><h1>STUDIO AI copia</h1><span id="tit"></span><button class="b" id="b-scene" title="Crea una scena nuova o riaprine una">Scene</button><button class="b" id="b-salva" title="Salva la scena (Cmd+S o Ctrl+S)">Salva</button><button class="b" id="b-reset" title="Torna all’ultimo salvataggio o svuota la scena">Reset scena</button><span class="sp"></span>
    <button class="b" id="b-key" title="Fissa qui una posizione di camera"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m12 4 8 8-8 8-8-8z"/></svg>Set key</button>
-   <select class="b" id="mosse" aria-label="Moves: movimento da qui alla posizione successiva"><option value="">Moves</option><option value="avvicina">Si avvicina</option><option value="allontana">Si allontana</option><option value="orbita">Gira intorno a destra</option><option value="orbitas">Gira intorno a sinistra</option><option value="supera">Passa dall’altra parte</option><option value="sale">Sale</option><option value="scende">Scende</option><option value="segue">Segue restando uguale</option></select>
+   <select class="b" id="mosse" aria-label="Moves: movimento da qui alla posizione successiva"><option value="">Moves</option><optgroup label="Da qui alla prossima posizione"><option value="avvicina">Si avvicina</option><option value="allontana">Si allontana</option><option value="orbita">Gira intorno a destra</option><option value="orbitas">Gira intorno a sinistra</option><option value="supera">Passa dall’altra parte</option><option value="sale">Sale</option><option value="scende">Scende</option><option value="segue">Segue restando uguale</option></optgroup></select>
    <button class="b" id="b-segui" title="Acceso: la camera guarda sempre il soggetto. Spento: guarda un punto fermo."><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.5"/><path d="M12 2v4m0 12v4M2 12h4m12 0h4"/></svg><span>Track subject</span></button>
    <button class="b" id="b-centra" title="Ricentra le viste dell’editor"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 12a7 7 0 1 0 2.3-5.200M5 4v4h4"/></svg><span>Reset zoom</span></button>
    <button class="b" id="b-llm" title="Collega Claude, ChatGPT o un altro modello"></button></div>
   <div class="fi"><select class="b" id="lay" aria-label="Layout"><option value="editor">Layout: Editor</option><option value="shot">Layout: Final Shot grande</option><option value="solo">Layout: solo Final Shot</option></select><span class="sp"></span>
-   <div class="mod" role="group" aria-label="Aspetto del Final Shot"><button id="m-luce">Con luce</button><button id="m-neutro">Neutro</button></div><span class="sp"></span>
+   <div class="mod" role="group" aria-label="Aspetto del Final Shot"><button id="m-luce">Con luce</button><button id="m-neutro">Neutro</button><button id="m-stili">Stili</button></div><span class="sp"></span>
    <button class="b" id="b-play">Prepara playblast</button>
    <button class="b i" id="b-annulla" aria-label="Annulla" title="Annulla"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6 4 11l5 5M4 11h10a5 5 0 0 1 0 10h-3"/></svg></button><button class="b i" id="b-ripeti" aria-label="Ripeti" title="Ripeti"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6 5 5-5 5m5-5H10a5 5 0 0 0 0 10h3"/></svg></button></div>
  </header>
@@ -99,6 +99,9 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
  <h3>Parti da un esempio</h3><div class="r" id="sc-e"></div>
  <h3>File</h3><div class="r"><button class="c" type="button" id="sc-g">Salva la scena aperta su file</button><button class="c" type="button" id="sc-o">Apri da file</button><input type="file" id="sc-i" accept=".json,application/json" hidden></div>
  <p class="pic">Le scene restano in questo browser, su questo dispositivo. Con un file puoi conservarle altrove o mandarle a qualcuno.</p></form></dialog>
+<dialog id="stili" class="dl" aria-labelledby="st-h"><h2 id="st-h">La stessa mossa, disegnata in cinque modi</h2>
+<p>Scegli quanto corpo far vedere a Seedance. Meno corpo c’è, meno il risultato somiglia a un manichino. Lo stile scelto vale per il Final Shot e per il playblast.</p>
+<div id="st-l"></div><div class="r"><button class="b pr" id="st-x" type="button">Fatto</button></div></dialog>
 <dialog id="salva" class="dl" aria-labelledby="sa-h"><h2 id="sa-h">Salva la scena</h2>
  <form id="sa-f"><label>Nome<input id="sa-n" maxlength="60" autocomplete="off"></label>
  <label>Progetto<select id="sa-p"></select></label>

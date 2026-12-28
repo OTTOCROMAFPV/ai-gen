@@ -24,6 +24,7 @@ const cl = (v, a, b) => Math.min(b, Math.max(a, v)), ss = (a, b, v) => { v = cl(
 export { cl, ss };
 const lerp = (a, b, u) => a + (b - a) * u, R = Math.PI / 180;
 
+import { NUOVI, GRUPPI } from './luoghi.js';
 export const AMB = {
   trincea: { nome: 'Trincea', x: .95, z: 45, h: 2.2, misure: 'corridoio lungo z, largo 2,4 m, pareti alte 2,3 m; fuori è un prato', g(x, z) { const a = Math.abs(x); return a < 1.2 ? 0 : lerp(0, 2.3, ss(1.2, 1.8, a)) + .3 * Math.exp(-(((a - 2.4) / .6) ** 2)) + (a > 2 ? .25 * Math.sin(x * .3 + z * .11) * ss(3, 9, a) : 0); } },
   strada: { nome: 'Strada', x: 5.6, z: 60, h: 14, misure: 'strada lungo z, carreggiata 8 m, marciapiedi, palazzi a x ±6', g: () => 0 },
@@ -32,8 +33,12 @@ export const AMB = {
   bosco: { nome: 'Bosco', x: 60, z: 60, h: 99, misure: 'aperto, radura libera |x|<3 lungo z, alberi intorno', g: (x, z) => .35 * Math.sin(x * .13) * Math.cos(z * .1) * ss(3, 9, Math.abs(x)) },
   deserto: { nome: 'Deserto', x: 80, z: 80, h: 99, misure: 'dune aperte, piano entro 10 m dal centro', g: (x, z) => (2.2 * Math.sin(x * .06 + 1) * Math.sin(z * .045 + .6) + .35 * Math.sin(x * .21 + z * .16)) * ss(9, 32, Math.hypot(x, z)) },
   diga: { nome: 'Diga nel deserto', x: 90, z: 120, h: 99, misure: 'strada sul coronamento di una diga alta 45 m, larga 7 m (|x|<3.3), da z=-90 a z=0; da z=0 in avanti è deserto piano. La diga crolla da sola alle spalle di chi corre verso +z', g(x, z, vuoto) { const a = Math.abs(x), l = ss(6, 14, a), e = (3 * Math.sin(x * .13) + 2 * Math.sin(x * .37)) * l, c = ss(-1 + e, -6 + e, z) * ss(-94 - e, -89 - e, z), d = lerp(17, 46, ss(-3, 3, x)), du = (1.1 * Math.sin(x * .07 + 1) * Math.sin(z * .06 + .5) + .4 * Math.sin(x * .23 + z * .17)) * ss(6, 28, a); return !vuoto && a < 3.9 && z < 0 && z > -90 ? 0 : du * (1 - c) - d * c; } },
-  studio: { nome: 'Studio', x: 9, z: 9, h: 99, misure: 'teatro di posa vuoto con fondale curvo a z=-8', g: () => 0 }
+  studio: { nome: 'Studio', x: 9, z: 9, h: 99, misure: 'teatro di posa vuoto con fondale curvo a z=-8', g: () => 0 },
+  ...NUOVI
 };
+for (const k in GRUPPI) AMB[k].gr = GRUPPI[k];
+/** Al chiuso: niente pioggia, neve o nebbia da fuori. */
+export const dentro = k => !!AMB[k].top || k === 'studio';
 
 // ---------- ottica
 export function area(S) { const [, w, h] = SENS[S.sens], r = FMT[S.fmt] / S.ana; return w / h > r ? [h * r, h] : [w, w / r]; }
@@ -198,7 +203,7 @@ Operazioni (metti solo i campi che servono):
 {"op":"filtri","nd":0-2.1,"diffusione":0-1,"polarizzatore":0-1,"graduato":0-1,"tinta":-1 freddo..1 caldo,"altri":{codice:forza 0-1, 0 toglie}} codici: ${Object.entries(FILTRI).map(([k, v]) => `${k} ${v[0]}`).join(', ')}
 {"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra,"guarda_indietro":[t inizio, t fine]}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s, fuga 5.5 m/s)
 {"op":"oggetto","id":"...","tipo":${Object.keys(OGG).map(k => `"${k}"`).join('|')},"nome":"...","x":m,"z":m,"y":m,"rot":gradi,"w":m,"h":m,"d":m,"colore":"#rrggbb"}  (se una cosa non è in elenco usa "volume" con nome e misure reali, e dillo nella nota; w,h,d valgono per volume, muro e cassa)
-{"op":"luce","id":"...","tipo":"pannello"|"faro"|"neon"|"lampada","x":m,"y":m,"z":m,"K":2000-10000,"potenza":0-100,"colore":"#rrggbb","s":"id soggetto da illuminare"}  (massimo 4; sole e cielo ci sono già)
+{"op":"luce","id":"...","tipo":"pannello"|"faro"|"neon"|"lampada","x":m,"y":m,"z":m,"K":2000-10000,"potenza":0-100,"colore":"#rrggbb","s":"id soggetto da illuminare","punta":[x,altezza,z]}  ("punta" al posto di "s" per mirare un punto libero; massimo 8; sole e cielo ci sono già)
 {"op":"togli","id":"..."}
 {"op":"inquadrature","posizioni":[P,...]}  sostituisce tutto il movimento di camera
 {"op":"posizione", ...P}  cambia o aggiunge una sola posizione al tempo t; con "elimina":true la toglie
@@ -210,6 +215,7 @@ Regole:
 - "sup" vale da quella posizione fino alla successiva. Per ogni movimento servono almeno due posizioni. La prima è a t=0, l'ultima alla durata.
 - Per girare intorno a un soggetto metti una posizione ogni 60-90 gradi di "lato".
 - "Più basso", "più largo" e simili si riferiscono alla camera, salvo che sia chiaro altro. "Più largo" = taglio più ampio. Una correzione di camera senza tempo vale per tutte le posizioni, o per quella vicina al cursore se l'utente dice "qui".
+- Se il testo racconta una storia o nomina un luogo, metti SEMPRE l'op "ambiente" con il tipo più vicino a dove si svolge l'azione. Se nessun tipo va bene usa il più simile e scrivi nella nota quale luogo manca. Se la storia passa per più luoghi, usa quello principale e dillo nella nota.
 - Se la frase corregge la scena attuale, cambia SOLO ciò che cita. Se descrive una scena nuova, togli i soggetti, gli oggetti e le luci che non servono più e ricrea tutto, comprese le "inquadrature".
 - Soggetti e oggetti non si sovrappongono e stanno dentro l'ambiente. Chi siede ha una sedia nello stesso punto. Due persone che parlano stanno a 0.8-1.5 m e si guardano (dir).
 - Usa comparse (comparsa:true) per la folla, fino a 25.
