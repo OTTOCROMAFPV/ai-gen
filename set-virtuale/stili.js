@@ -2,7 +2,7 @@
 import * as T from 'three';
 import { cam, sPos } from './logica.js';
 export const STILI = {
-  pillole: ['Pillole', 'Una capsula a righe per persona, con un punto bianco davanti. Seedance riceve posizione, direzione e tempi, non il corpo.'],
+  pillole: ['Pillole', 'Una capsula a righe per persona, con un punto bianco davanti. Seedance riceve posizione, direzione e tempi, non il corpo; le braccia compaiono solo se stringe un cavo o una ringhiera.'],
   matita: ['Matita sulle figure', 'Persone bianche col contorno nero, set grigio. Le pose si leggono bene.'],
   inchiostro: ['Disegno a inchiostro', 'Tutto a linee su bianco, come uno storyboard.'],
   fantasmi: ['Fantasmi morbidi', 'Solo un’ombra chiara e sfumata al posto delle persone.'],
