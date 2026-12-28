@@ -55,6 +55,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
 @media(max-width:1400px) and (min-width:900px){#b-centra span,#b-segui span{display:none}}@media(max-width:1180px) and (min-width:900px){#app{grid-template-columns:minmax(0,1fr) 290px}#tit{display:none}#mosse{width:110px}}
 @media(max-height:760px) and (min-width:900px){#idee{display:none}.gr,#nomiP .gr{height:52px}}
 @media(max-width:899px){#app{grid-template:auto minmax(220px,1fr) auto minmax(150px,25%)/minmax(0,1fr);overflow-y:auto}#nota{max-height:58px;overflow-y:auto}.tr #hud,.tr #tempo,.tr #righe,.tr #fo,.tr .gm,.tr #barra .fi:first-child{display:none!important}.tr #palco,.tr #palco[data-lay]{grid-template:96px minmax(0,1fr)/minmax(0,1fr)}#barra .fi{overflow-x:auto;scrollbar-width:none}#barra .fi>*{flex:none}#tit{display:none}.fi>.sp{display:none}#lay{display:none}#palco,#palco[data-lay]{grid-template:minmax(0,1.2fr) minmax(0,1fr)/minmax(0,1fr)}#palco[data-lay] #mir{grid-area:1/1}#palco[data-lay] #set{display:block;grid-area:2/1}#palco[data-lay] #pia{display:none}#pan{grid-row:4;grid-column:1;border-left:0;border-top:1px solid var(--ln)}#tabs{display:flex;overflow-x:auto;padding:6px 10px}#tabs button{flex:none;min-width:74px;min-height:44px}.c{min-height:40px}#tl{padding:6px 10px}#orol{order:9;font-size:12px;margin:0}#righe,#dire{grid-template-columns:62px minmax(0,1fr)}#nomiP span:nth-child(n+4),.ln:nth-child(n+4){display:none}#idee{display:none}#dire{grid-template-columns:minmax(0,1fr);gap:6px;padding:8px}#nota{grid-column:1}#dire form,#fo.alto .bt{flex-direction:column}#frase{flex:none;font-size:16px;height:44px}#fo.alto .bt,.bt{flex-direction:row}.bt .b{flex:1 1 auto;padding:0 6px;font-size:14px}#barra h1{order:-2}#barra h1{display:none}#b-llm{order:-1}#b-scene,#b-salva,#b-reset{order:-2}#barra .fi:first-child{gap:6px}#barra .fi:first-child .b{padding:0 8px;font-size:13px}.b{min-height:40px}}
+#llm.qui label,#llm.qui #llm-a,#llm.qui .pic{display:none!important}#llm-q{line-height:1.5}
 </style>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.181.2/build/three.module.min.js","mediabunny":"https://cdn.jsdelivr.net/npm/mediabunny@1.25.0/dist/bundles/mediabunny.min.mjs","@anthropic-ai/sdk":"https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.25.0/+esm"}}</script>
 </head><body>
@@ -109,7 +110,8 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
  <p>Se cambi idea, premi Annulla nella barra in alto.</p>
  <div class="due"><button class="c" id="re-s">Torna all’ultimo salvataggio</button><button class="c" id="re-v">Svuota: resta il luogo, con una persona e una camera</button><button class="c" id="re-x">Chiudi senza cambiare</button></div></form></dialog>
 <dialog id="llm" class="dl" aria-labelledby="llm-h"><form id="llm-f"><h2 id="llm-h">Collega un LLM</h2>
- <p>Scrive meglio il prompt e crea la scena da solo, senza copia e incolla.</p>
+ <p id="llm-i">Scrive meglio il prompt e crea la scena da solo, senza copia e incolla.</p>
+ <p id="llm-q" hidden><b>Vuoi ChatGPT, Gemini o un altro?</b> In questa pagina non si possono collegare: Claude blocca gli altri servizi. Apri il file «Studio AI copia.html» sul computer e premi «+ Aggiungi LLM»: lì metti la tua chiave. Oppure copia la richiesta e incollala nella chat che preferisci.</p>
  <label>Servizio<select id="llm-p"></select></label>
  <label id="llm-bl">Indirizzo<input id="llm-b" type="url" autocomplete="off" spellcheck="false"></label>
  <label>Chiave API<input id="llm-k" type="password" autocomplete="off" spellcheck="false"></label>
@@ -117,7 +119,7 @@ select.b{appearance:auto;padding:0 8px}#b-play{background:#f4f4f2;color:#0a0a0c;
  <label class="sp1"><input id="llm-r" type="checkbox"><span>Ricorda la chiave in questo browser<small>Resta scritta in chiaro: altre pagine aperte da file sul computer potrebbero leggerla. Se non la spunti, la chiave si cancella quando chiudi la scheda.</small></span></label>
  <label id="llm-ml" hidden>Modello<select id="llm-m"></select></label>
  <p id="llm-s" role="status"></p>
- <div class="r"><button class="pr" id="llm-ok">Collega</button><button class="c" type="button" id="llm-via" hidden>Scollega</button><button class="c" type="button" id="llm-cp" hidden>Migliora il testo in una chat: copia la richiesta</button><button class="c" type="button" id="llm-cq">Usa una chat gratis: copia la richiesta</button><button class="c" type="button" id="llm-x">Chiudi</button></div>
+ <div class="r"><button class="pr" id="llm-ok">Collega</button><button class="c" type="button" id="llm-via" hidden>Scollega</button><button class="c" type="button" id="llm-cp" hidden>Altra chat: copia per migliorare il testo</button><button class="c" type="button" id="llm-cq">Altra chat: copia per cambiare la scena</button><button class="c" type="button" id="llm-x">Chiudi</button></div>
  <p class="pic">Ogni richiesta manda al servizio il tuo testo e la descrizione della scena, e consuma credito API. L’abbonamento a Claude o ChatGPT non lo comprende.</p></form></dialog>
 <script type="module" src="./app.js"></script>
 </body></html>
