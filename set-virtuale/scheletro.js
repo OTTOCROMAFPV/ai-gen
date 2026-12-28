@@ -7,7 +7,7 @@ const tinta = (c, bianco) => { const n = c + bianco; if (!mat.has(n)) { const k 
 /** Costruisce le ossa di una figura (una volta sola) e restituisce l'elenco dei pezzi. */
 export function ossa(F, colore) {
   const L = [], sf = geo.s ||= new T.SphereGeometry(1, 14, 10), D = tinta(colore, 0), S = tinta(colore, .42), N = tinta(colore, .6);
-  const pezzo = (su, m, r) => { const x = new T.Mesh(sf, m); x.raycast = () => {}; x.userData.r = r; su.add(x); L.push(x); return x; };
+  const pezzo = (su, m, r) => { const x = new T.Mesh(sf, m); x.userData.m = { neutro: m, luce: m }; x.raycast = () => {}; x.userData.r = r; su.add(x); L.push(x); return x; };
   const osso = (su, a, b, m, r = .026) => { const A = new T.Vector3(...a), d = new T.Vector3(...b).sub(A), l = d.length(), x = pezzo(su, m, r); x.position.copy(A).addScaledVector(d, .5); x.quaternion.setFromUnitVectors(SU, d.divideScalar(l)); x.userData.l = l / 2; };
   const nodo = (su, p, r = .033, m = N) => { pezzo(su, m, r).position.set(...p); };
   const { co, bu, te } = F, C = [0, 0, 0];
