@@ -18,7 +18,7 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `parole.js`: senza LLM capisce le frasi più comuni in italiano e crea la scena.
 - `memoria.js`: localStorage, con una memoria di riserva dove è vietato (anteprime).
 - `luoghi.js`: 28 luoghi aggiunti, le parole che li richiamano e il testo inglese; `luoghi3d.js`: le loro forme.
-- `stili.js`: i cinque stili del playblast (pillole, matita, inchiostro, fantasmi, set vuoto).
+- `stili.js`: i sei stili del playblast (pillole, matita, inchiostro, fantasmi, set vuoto, depth map).
 - `mosse.js`: le mosse di camera pronte per tutta la scena.
 - `corredo.js`: camere e filtri tra cui scegliere, con testo inglese ed effetto nel mirino.
 - `scena.js`: three.js. Ambienti, manichini, luci, meteo, sfocatura e filtri, aspetto neutro o con luce.
@@ -26,7 +26,7 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `app.js`, `index.html`: interfaccia sullo schema del Blockout editor di Studio AI (3D, Final Shot, pianta, timeline a tracce) ed export MP4 con WebCodecs e mediabunny.
   Rispetto all'originale mancano: tagli, velocità modificabile dal grafico, livelli e invio a Studio AI.
 
-Provato: calcoli sulla scena iniziale, 36 ambienti, 30 camere, 47 filtri, cinque stili, 24 mosse pronte, modifiche applicate con risposte simulate, annulla, export neutro
+Provato: calcoli sulla scena iniziale, 36 ambienti, 30 camere, 47 filtri, sei stili, 24 mosse pronte, modifiche applicate con risposte simulate, annulla, export neutro
 (H.264, 1280×720, 24 fps, 72 fotogrammi per 3 s).
 Provato anche come file unico aperto dal disco in Chromium. Non provato: frasi vere con Claude, Safari, Mac, telefono.
 LLM: provati con risposte simulate collegamento, «Migliora prompt», «Crea», errori e cancellazione della chiave per i quattro servizi; con i server veri
