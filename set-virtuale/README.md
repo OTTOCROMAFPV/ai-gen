@@ -18,7 +18,8 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `parole.js`: senza LLM capisce le frasi più comuni in italiano e crea la scena.
 - `memoria.js`: localStorage, con una memoria di riserva dove è vietato (anteprime).
 - `luoghi.js`: 30 luoghi aggiunti (compresi la barca e il mare aperto, con onde che seguono il meteo), le parole che li richiamano e il testo inglese; `luoghi3d.js`: le loro forme.
-- `stili.js`: i sei stili del playblast (pillole, matita, inchiostro, fantasmi, set vuoto, depth map).
+- `scheletro.js`: ossa e giunti per lo stile Scheletro, agganciati allo stesso manichino.
+- `stili.js`: gli otto stili del playblast (pillole, pillole col set a colori, scheletro, matita, inchiostro, fantasmi, set vuoto, depth map).
 - `modelli.js`: 68 modelli pronti (scene, azione, piani sequenza, prodotto); `modelli/`: le anteprime animate, 12 fotogrammi in una griglia 4×3.
   Ogni modello apre una scena nuova. Dopo una modifica a un modello la sua anteprima va rifatta.
 - `mani.js`: mani snodate e braccia che raggiungono la presa. Un luogo dichiara dove ci si può aggrappare in `userData.prese`
@@ -30,7 +31,7 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `app.js`, `index.html`: interfaccia sullo schema del Blockout editor di Studio AI (3D, Final Shot, pianta, timeline a tracce) ed export MP4 con WebCodecs e mediabunny.
   Rispetto all'originale mancano: velocità modificabile dal grafico, livelli e invio a Studio AI.
 
-Provato: calcoli sulla scena iniziale, 38 ambienti, 30 camere, 47 filtri, sei stili, 24 mosse pronte, 68 modelli, stacchi, foglio di schizzi, modifiche applicate con risposte simulate, annulla, export neutro
+Provato: calcoli sulla scena iniziale, 38 ambienti, 30 camere, 47 filtri, otto stili, 24 mosse pronte, 68 modelli, stacchi, foglio di schizzi, modifiche applicate con risposte simulate, annulla, export neutro
 (H.264, 1280×720, 24 fps, 72 fotogrammi per 3 s).
 Provato anche come file unico aperto dal disco in Chromium. Non provato: frasi vere con Claude, Safari, Mac, telefono.
 LLM: provati con risposte simulate collegamento, «Migliora prompt», «Crea», errori e cancellazione della chiave per i quattro servizi; con i server veri

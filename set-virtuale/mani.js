@@ -26,6 +26,13 @@ export function mano(mesh, m, s, semplice) {
   k.add(mesh(G.palmo, m, [0, 0, 0])); for (const L of [G.i, G.a]) { let su = k; H.dita.push(L.map((x, i) => { const p = new T.Group(); p.position.y = [-PALMO, -F1, -F2][i]; p.add(mesh(x, m, [0, 0, 0])); su.add(p); return su = p; })); }
   const a = new T.Group(), b = new T.Group(); a.position.set(.01, -.03, .034); a.add(mesh(G.p[0], m, [0, 0, 0])); b.position.y = -.046; b.add(mesh(G.p[1], m, [0, 0, 0])); k.add(a, b); H.pol = [a, b]; return H;
 }
+/** Ossa della mano per lo stile Scheletro: chiama osso(gruppo, da, a) e nodo(gruppo, punto). */
+export function dita(H, osso, nodo) {
+  const k = H.g.children[0], Z = [.0345, .0118, -.0112, -.0335], C = [0, 0, 0]; if (!H.dita.length) { osso(k, C, [.02, -.17, 0]); return; }
+  for (const z of Z) osso(k, C, [0, -PALMO, z]);
+  H.dita.forEach((L, i) => L.forEach((g, j) => { for (const z of i ? Z.slice(1) : [Z[0]]) { osso(g, [0, 0, z], [0, -[F1, F2, .024][j], z]); nodo(g, [0, 0, z]); } }));
+  const [a, b] = H.pol; osso(k, C, a.position.toArray()); osso(a, C, [0, -.046, 0]); osso(b, C, [0, -.034, 0]); nodo(a, C); nodo(b, C);
+}
 const giro = new Map();
 /** Piega delle dita perché ogni falange tocchi una barra di raggio r, e punti del pollice che la chiude dall'altra parte. */
 function avvolgi(r) {
