@@ -1,6 +1,6 @@
 // Calcolo puro: ottica, soggetti, camera, supporti, modifiche da testo. Unità: metri, secondi, mm per le ottiche.
 // Assi: x lato, y alto, z avanti. Direzione 0° = verso +z.
-import { CAMERE, FILTRI, monta, montati } from './corredo.js'; export const SENS = CAMERE; // camere: vedi corredo.js
+import * as U from './urti.js'; import { CAMERE, FILTRI, monta, montati } from './corredo.js'; export const SENS = CAMERE; // camere: vedi corredo.js
 export const FMT = { '16:9': 16 / 9, '9:16': 9 / 16, '1:1': 1, '1.85': 1.85, '2.39': 2.39 };
 export const FOCALI = [14, 18, 21, 24, 28, 35, 40, 50, 65, 75, 85, 100, 135];
 export const DIAFR = [1.4, 2, 2.8, 4, 5.6, 8, 11, 16, 22];
@@ -70,13 +70,33 @@ function freno(P, T, j) {
 }
 
 // ---------- soggetti
-export function sPos(S, s, t) {
+function via(S, s, t) { // il percorso scritto nella scena, senza urti: [x, y da terra, z]
   const K = s.keys; let x = K[0].x, z = K[0].z, y = K[0].y || 0;
   if (s.azione !== 'fermo' && K.length > 1) { const [i, u] = tratto(K, t), T = K.map(k => k.t); if (K.length === 2) { x = lerp(K[0].x, K[1].x, u); z = lerp(K[0].z, K[1].z, u); } else { const Q = K.map(k => [k.x, k.z]), a = freno(Q, T, i), b = freno(Q, T, i + 1); x = hermite(K.map(k => k.x), T, i, u, a, b); z = hermite(K.map(k => k.z), T, i, u, a, b); } if (K.some(k => k.y)) y = K.length === 2 ? lerp(K[0].y || 0, K[1].y || 0, u) : Math.max(0, hermite(K.map(k => k.y || 0), T, i, u)); }
-  return [x, AMB[S.amb].g(x, z) + (s.y || 0) + y, z];
+  return [x, (s.y || 0) + y, z];
 }
+// Urti già calcolati, riconosciuti dal contenuto della scena: valgono anche per le copie
+const FATTI = []; let impA = 0, impB = 0;
+const nm = v => { v = +v || 0; impA = Math.imul(impA ^ (v * 4096 | 0), 16777619) ^ impA >>> 15; impB = impB * 31.7 % 1e9 + v; }, pa = v => { v = v || ''; for (let i = 0; i < v.length; i++) impA = Math.imul(impA ^ v.charCodeAt(i), 16777619); nm(v.length); }, ch = K => { nm(K?.length); if (K) for (const k of K) { nm(k.t); nm(k.x); nm(k.z); nm(k.y); nm(k.rot === undefined ? 7777 : k.rot); } };
+/** Gli urti della scena: { tr, eventi } oppure null se nessuno si tocca. */
+export function urti(S) {
+  if (S.urti === false || !S.sogg.some(s => s.azione !== 'fermo') && !S.ogg.some(o => o.keys?.length > 1)) return null;
+  impA = 2166136261; impB = 0; pa(S.amb); nm(S.dur); for (const s of S.sogg) { pa(s.id); pa(s.azione); pa(s.posa); nm(s.y); nm(s.h); ch(s.keys); } for (const o of S.ogg) { pa(o.id); pa(o.tipo); nm(o.x); nm(o.z); nm(o.y); nm(o.rot); nm(o.w); nm(o.h); nm(o.d); nm(o.set); ch(o.keys); }
+  const a = impA, b = impB; let f = FATTI.find(f => f.a === a && f.b === b); if (!f) { const E = AMB[S.amb]; f = { a, b, U: U.simula(S, (s, t) => via(S, s, t), s => sAlt(s), E.x < 60 ? [E.x + .5, E.z + .5] : null) }; FATTI.unshift(f); if (FATTI.length > 24) FATTI.pop(); } else if (FATTI[0] !== f) { FATTI.splice(FATTI.indexOf(f), 1); FATTI.unshift(f); } return f.U;
+}
+/** Dove si trova davvero, dopo gli urti. */
+export function sPos(S, s, t) { return posU(S, s, t, urti(S)); }
+function posU(S, s, t, X) { const p = X && U.leggi(X, s.id, t) || via(S, s, t); return [p[0], AMB[S.amb].g(p[0], p[2]) + p[1], p[2]]; }
+/** Angolo (rad) di un oggetto spostato da un urto; null se segue il suo percorso. */
+export const giroUrto = (S, id, t) => { const X = urti(S), p = X && U.leggi(X, id, t); return p ? p[3] : null; };
+const doveOra = (S, t) => id => { const s = sogg(S, id), p = sPos(S, s, t); return [p[0], p[1] - AMB[S.amb].g(p[0], p[2]), p[2], s.cosa ? 0 : Math.max(.3, sAlt(s, t)), giroUrto(S, id, t) ?? (s.cosa ? (s.cosa.rot || (s.cosa.keys?.length > 1 && !s.cosa.keys.some(k => k.rot !== undefined) ? sMoto({ ...S }, { ...s, azione: 'cammina' }, t)[0] / R : 0)) * R : 0)]; };
+/** Mentre si sposta «id» a mano: con chi si tocca già, e quanto scansarlo perché non entri negli altri. */
+export const contatti = (S, id, t) => S.urti === false ? new Set() : U.contatti(S, id, doveOra({ ...S, urti: false }, t));
+export const scansa = (S, id, t, esenti) => S.urti === false ? null : U.scansa(S, id, doveOra({ ...S, urti: false }, t), esenti);
+/** Persone e oggetti appena messi: si spostano quanto basta per non stare dentro gli altri. */
+export function separa(S, ids) { for (const id of ids) { const s = sogg(S, id); if (!s || s.cosa?.tipo === 'volume' || s.azione !== 'fermo') continue; const d = scansa(S, id, 0); if (!d || Math.hypot(...d) > 3) continue; const o = s.cosa || s.keys[0]; o.x = +(o.x + d[0]).toFixed(3); o.z = +(o.z + d[1]).toFixed(3); } return S; }
 export function sMoto(S, s, t) { // direzione (rad) e velocità; chi si sposta in posa guarda dove dice «dir»
-  const a = sPos(S, s, Math.max(0, t - .04)), b = sPos(S, s, t + .04), dx = b[0] - a[0], dz = b[2] - a[2], v = Math.hypot(dx, dz) / (Math.min(t, .04) + .04);
+  const X = urti(S), a = posU(S, s, Math.max(0, t - .04), X), b = posU(S, s, t + .04, X), dx = b[0] - a[0], dz = b[2] - a[2], v = Math.hypot(dx, dz) / (Math.min(t, .04) + .04);
   if (s.azione === 'sposta') return [(s.dir || 0) * R, v];
   if (v > .05) return [Math.atan2(dx, dz), v];
   if (s.azione !== 'fermo' && s.keys.length > 1) { const K = s.keys, k = t < K[0].t + .1 ? [K[0], K[1]] : [K[K.length - 2], K[K.length - 1]]; if (Math.hypot(k[1].x - k[0].x, k[1].z - k[0].z) > .05) return [Math.atan2(k[1].x - k[0].x, k[1].z - k[0].z), 0]; }
@@ -95,8 +115,8 @@ export function traversata(amb, i, n, dur, corre, opposti, z = 0) {
 }
 const memo = new WeakMap();
 export function sStrada(S, s, t) { // metri percorsi: serve al passo
-  const id = JSON.stringify(s.keys) + S.amb; let m = memo.get(s);
-  if (!m || m.id !== id) { m = { id, d: [0] }; let p = sPos(S, s, 0); for (let i = 1; i <= 620; i++) { const q = sPos(S, s, i * .05); m.d.push(m.d[i - 1] + Math.hypot(q[0] - p[0], q[2] - p[2])); p = q; } memo.set(s, m); }
+  const id = JSON.stringify(s.keys) + S.amb, X = urti(S); let m = memo.get(s);
+  if (!m || m.id !== id || m.X !== X) { m = { id, X, d: [0] }; let p = posU(S, s, 0, X); for (let i = 1; i <= 620; i++) { const q = posU(S, s, i * .05, X); m.d.push(m.d[i - 1] + Math.hypot(q[0] - p[0], q[2] - p[2])); p = q; } memo.set(s, m); }
   const f = cl(t / .05, 0, 619.99), i = f | 0; return lerp(m.d[i], m.d[i + 1], f - i);
 }
 /** Altezza della testa; con t tiene conto dei gesti (si inginocchia, cade, si rialza). */

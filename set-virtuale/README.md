@@ -30,6 +30,7 @@ si incolla in una chat e si riporta la risposta. Per il file unico serve anche `
 - `mani.js`: mani snodate e braccia che raggiungono la presa. Un luogo dichiara dove ci si può aggrappare in `userData.prese`
   (cavi e ringhiere); senza un cavo vicino, chi lo tiene ne ha uno suo.
 - `mosse.js`: le mosse di camera pronte per tutta la scena.
+- `urti.js`: le collisioni. Ogni persona e oggetto ha un ingombro solido; la scena si calcola una volta per intero e si riconosce dal contenuto, quindi play, export, pianta e prompt danno la stessa posizione. I mezzi si fermano o spingono in base al peso, chi cammina scarta in anticipo, ciò che si sposta a mano si appoggia. Restano liberi sedersi, guidare, scavalcare, stare su un mezzo; `S.urti = false` spegne tutto.
 - `corredo.js`: camere e filtri tra cui scegliere, con testo inglese ed effetto nel mirino.
 - `scena.js`: three.js. Ambienti, manichini, luci, meteo, sfocatura e filtri, aspetto neutro o con luce.
 - `diga.js`: diga che crolla e tormenta di sabbia, calcolate solo dal tempo.
