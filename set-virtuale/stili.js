@@ -17,10 +17,10 @@ function trama(c) {
 const geo = {}; let mc;
 /** Capsula alta come una persona di 1,75 m, da mettere accanto al manichino. */
 export function pillola(colore, matcap) {
-  const g = new T.Group(), C = geo.c ||= new T.CapsuleGeometry(.27, 1.18, 14, 36), m = new T.MeshMatcapMaterial({ matcap, map: trama(colore) }), a = new T.Mesh(C, m), o = new T.Mesh(geo.o ||= new T.SphereGeometry(.075, 20, 14), mc ||= new T.MeshBasicMaterial({ color: '#f6f6f2' })); a.position.y = .865; o.position.set(0, 1.42, .245); o.scale.z = .45; g.add(a, o); g.visible = false; return g;
+  const g = new T.Group(), C = geo.c ||= new T.CapsuleGeometry(.27, 1.18, 14, 36), m = new T.MeshMatcapMaterial({ matcap, map: trama(colore) }), a = new T.Mesh(C, m), o = new T.Mesh(geo.o ||= new T.SphereGeometry(.075, 20, 14), mc ||= new T.MeshBasicMaterial({ color: '#f6f6f2' })); a.position.y = .865; o.position.set(0, 1.58, .225); o.scale.z = .45; g.add(a, o); g.visible = false; return g;
 }
-export function posaPillola(g, s, v, dist) {
-  const f = v < .1 && s.azione === 'fermo' ? s.posa : '', q = { seduto: .74, ginocchio: .74, accovacciato: .56 }[f] || 1, giu = f === 'sdraiato'; g.scale.set(1, q, 1); g.position.set(0, giu ? .28 : 0, giu ? .85 : 0); g.rotation.set(giu ? -Math.PI / 2 : v > 2 ? .16 : v > .1 ? .05 : 0, 0, v > .1 ? Math.sin(dist * 4.2) * .035 : 0);
+export function posaPillola(g, f, v, dist, tilt = 0) {
+  const q = { seduto: .74, guida: .74, ginocchio: .74, accovacciato: .56 }[f] || 1, a = Math.abs(tilt); g.scale.set(1, q, 1); g.position.set(0, .28 * a, .85 * tilt); g.rotation.set(a > .02 ? -Math.PI / 2 * tilt : { pugno: .22, calcio: -.2, colpito: -.38, cavo: -.12, aggrappa: .16 }[f] || (v > 2 ? .16 : v > .1 ? .05 : 0), 0, v > .1 ? Math.sin(dist * 4.2) * .035 : 0);
 }
 const VS = 'out vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}';
 const FS = `precision highp float;in vec2 v;out vec4 o;uniform sampler2D tA,tB,tD;uniform vec2 px;uniform float st,nr,fr,asp;uniform mat4 ip;uniform mat3 vm;uniform vec3 cam;uniform vec2 dn;

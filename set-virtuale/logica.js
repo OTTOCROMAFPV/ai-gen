@@ -13,10 +13,13 @@ export const SUPP = {
   steadicam: ['Steadicam', .4, 2.1, 4, .02, .003, .35], dolly: ['Dolly', .3, 2.5, 2, 0, 0, 1],
   gru: ['Gru', 0, 11, 4, .004, .001, .3], car: ['Camera car', .3, 4, 20, .006, .002, 2.5], drone: ['Drone', 1, 120, 15, .02, .003, .3]
 };
-export const AZIONI = { fermo: 'Fermo', cammina: 'Cammina', corre: 'Corre' };
-export const POSE = { piedi: ['In piedi', 1], seduto: ['Seduto', .75], ginocchio: ['In ginocchio', .75], accovacciato: ['Accovacciato', .62], sdraiato: ['Sdraiato', .2], indica: ['Indica', 1], conserte: ['Braccia conserte', 1] };
-export const METEO = { sereno: 'Sereno', coperto: 'Coperto', nebbia: 'Nebbia', pioggia: 'Pioggia', neve: 'Neve', sabbia: 'Tormenta di sabbia' };
-export const OGG = { tavolo: 'Tavolo', sedia: 'Sedia', letto: 'Letto', divano: 'Divano', porta: 'Porta', muro: 'Muretto', auto: 'Auto', albero: 'Albero', roccia: 'Roccia', lampione: 'Lampione', cassa: 'Cassa', volume: 'Volume' };
+export const AZIONI = { fermo: 'Fermo', cammina: 'Cammina', corre: 'Corre', sposta: 'Si sposta restando in posa' };
+export const POSE = { piedi: ['In piedi', 1], seduto: ['Seduto', .75], ginocchio: ['In ginocchio', .75], accovacciato: ['Accovacciato', .62], sdraiato: ['Sdraiato', .2], indica: ['Indica', 1], conserte: ['Braccia conserte', 1], braccia: ['Braccia alzate', 1], cavo: ['Tiene un cavo', 1], aggrappa: ['Si aggrappa', .97], guida: ['Alla guida', .75], guardia: ['In guardia', .97], pugno: ['Dà un pugno', .97], calcio: ['Dà un calcio', 1], colpito: ['Incassa il colpo', .97], salto: ['A mezz’aria', 1], vola: ['In volo', .3], cade: ['Cade all’indietro', .3] };
+export const METEO = { sereno: 'Sereno', coperto: 'Coperto', nebbia: 'Nebbia', pioggia: 'Pioggia', neve: 'Neve', uragano: 'Uragano', sabbia: 'Tormenta di sabbia' };
+export const OGG = { tavolo: 'Tavolo', sedia: 'Sedia', letto: 'Letto', divano: 'Divano', porta: 'Porta', muro: 'Muretto', auto: 'Auto', albero: 'Albero', roccia: 'Roccia', lampione: 'Lampione', cassa: 'Cassa', furgone: 'Furgone', moto: 'Moto', statua: 'Statua', bottiglia: 'Bottiglia', schermo: 'Finestra', varco: 'Porta aperta', astronave: 'Astronave', palazzo: 'Palazzo', esplosione: 'Esplosione', volume: 'Volume' };
+const ALTO = { tavolo: .77, sedia: 1, letto: 1, divano: .85, porta: 2.1, auto: 1.45, albero: 5.5, lampione: 4.4, furgone: 2.6, moto: 1.3, bottiglia: .32, schermo: 2.4, varco: 2.2, esplosione: 6 };
+/** Un oggetto visto come soggetto: così la camera lo inquadra con gli stessi comandi delle persone. */
+const comeSogg = o => o && { id: o.id, nome: o.nome, h: ALTO[o.tipo] || (o.tipo === 'roccia' ? o.h * .8 : o.h), azione: o.keys?.length > 1 ? 'sposta' : 'fermo', posa: 'piedi', dir: o.rot, y: o.y, keys: o.keys?.length ? o.keys : [{ t: 0, x: o.x, z: o.z }], cosa: o };
 export const LUCI = { pannello: 'Pannello morbido', faro: 'Faro', neon: 'Neon', lampada: 'Lampada' };
 export const COLORI = ['#3cc4e8', '#f2b632', '#e2557f', '#7ac74f', '#9a7bea', '#f07f3c'];
 
@@ -49,19 +52,24 @@ export const stop = S => 2 * Math.log2(2.8 / S.T) + Math.log2(S.iso / 800) - S.n
 
 // ---------- curve
 function tratto(K, t) { let i = 0; while (i < K.length - 2 && t >= K[i + 1].t) i++; const a = K[i], b = K[i + 1] || a, u = b.t > a.t ? cl((t - a.t) / (b.t - a.t), 0, 1) : 0; return [i, u]; }
-function hermite(P, T, i, u) { // P: valori ai nodi, T: tempi
+function hermite(P, T, i, u, a = 1, b = 1) { // P: valori ai nodi, T: tempi; a, b: freno alle tangenti
   const n = P.length; if (n < 2) return P[0]; const h = T[i + 1] - T[i] || 1, m = j => j <= 0 ? (P[1] - P[0]) / (T[1] - T[0] || 1) : j >= n - 1 ? (P[n - 1] - P[n - 2]) / (T[n - 1] - T[n - 2] || 1) : (P[j + 1] - P[j - 1]) / (T[j + 1] - T[j - 1] || 1);
-  const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * P[i] + (u3 - 2 * u2 + u) * h * m(i) + (3 * u2 - 2 * u3) * P[i + 1] + (u3 - u2) * h * m(i + 1);
+  const u2 = u * u, u3 = u2 * u; return (2 * u3 - 3 * u2 + 1) * P[i] + (u3 - 2 * u2 + u) * h * m(i) * a + (3 * u2 - 2 * u3) * P[i + 1] + (u3 - u2) * h * m(i + 1) * b;
+}
+/** Dove una sosta segue un tratto veloce la curva scavalcherebbe il punto e tornerebbe indietro: qui la si frena. P: punti [..], T: tempi. */
+function freno(P, T, j) {
+  if (j < 1 || j > P.length - 2) return 1; const v = (a, b) => Math.hypot(...P[a].map((x, c) => P[b][c] - x)) / (T[b] - T[a] || 1), m = v(j - 1, j + 1), q = 3 * Math.min(v(j - 1, j), v(j, j + 1)); return m > q ? q / m : 1;
 }
 
 // ---------- soggetti
 export function sPos(S, s, t) {
-  const K = s.keys; let x = K[0].x, z = K[0].z;
-  if (s.azione !== 'fermo' && K.length > 1) { const [i, u] = tratto(K, t), T = K.map(k => k.t); if (K.length === 2) { x = lerp(K[0].x, K[1].x, u); z = lerp(K[0].z, K[1].z, u); } else { x = hermite(K.map(k => k.x), T, i, u); z = hermite(K.map(k => k.z), T, i, u); } }
-  return [x, AMB[S.amb].g(x, z) + (s.y || 0), z];
+  const K = s.keys; let x = K[0].x, z = K[0].z, y = K[0].y || 0;
+  if (s.azione !== 'fermo' && K.length > 1) { const [i, u] = tratto(K, t), T = K.map(k => k.t); if (K.length === 2) { x = lerp(K[0].x, K[1].x, u); z = lerp(K[0].z, K[1].z, u); } else { const Q = K.map(k => [k.x, k.z]), a = freno(Q, T, i), b = freno(Q, T, i + 1); x = hermite(K.map(k => k.x), T, i, u, a, b); z = hermite(K.map(k => k.z), T, i, u, a, b); } if (K.some(k => k.y)) y = K.length === 2 ? lerp(K[0].y || 0, K[1].y || 0, u) : Math.max(0, hermite(K.map(k => k.y || 0), T, i, u)); }
+  return [x, AMB[S.amb].g(x, z) + (s.y || 0) + y, z];
 }
-export function sMoto(S, s, t) { // direzione (rad) e velocità
+export function sMoto(S, s, t) { // direzione (rad) e velocità; chi si sposta in posa guarda dove dice «dir»
   const a = sPos(S, s, Math.max(0, t - .04)), b = sPos(S, s, t + .04), dx = b[0] - a[0], dz = b[2] - a[2], v = Math.hypot(dx, dz) / (Math.min(t, .04) + .04);
+  if (s.azione === 'sposta') return [(s.dir || 0) * R, v];
   if (v > .05) return [Math.atan2(dx, dz), v];
   if (s.azione !== 'fermo' && s.keys.length > 1) { const K = s.keys, k = t < K[0].t + .1 ? [K[0], K[1]] : [K[K.length - 2], K[K.length - 1]]; if (Math.hypot(k[1].x - k[0].x, k[1].z - k[0].z) > .05) return [Math.atan2(k[1].x - k[0].x, k[1].z - k[0].z), 0]; }
   return [(s.dir || 0) * R, 0];
@@ -83,47 +91,53 @@ export function sStrada(S, s, t) { // metri percorsi: serve al passo
   if (!m || m.id !== id) { m = { id, d: [0] }; let p = sPos(S, s, 0); for (let i = 1; i <= 620; i++) { const q = sPos(S, s, i * .05); m.d.push(m.d[i - 1] + Math.hypot(q[0] - p[0], q[2] - p[2])); p = q; } memo.set(s, m); }
   const f = cl(t / .05, 0, 619.99), i = f | 0; return lerp(m.d[i], m.d[i + 1], f - i);
 }
-export const sAlt = s => s.h * POSE[s.azione === 'fermo' ? s.posa : 'piedi'][1];
+/** Altezza della testa; con t tiene conto dei gesti (si inginocchia, cade, si rialza). */
+export const sAlt = (s, t) => { const b = POSE[s.azione === 'fermo' || s.azione === 'sposta' ? s.posa : 'piedi'][1]; let q = b; if (t !== undefined && s.gesti) for (const g of s.gesti) if (t > g.t) q = lerp(q, g.posa === 'via' ? b : POSE[g.posa][1], ss(g.t, g.t + Math.max(g.d, .5), t)); return s.h * q; };
+/** Posa al tempo t: quella di base, o l'ultimo gesto cominciato ('via' torna alla base). */
+export const posaAl = (s, t) => { let p = s.azione === 'fermo' || s.azione === 'sposta' ? s.posa : ''; const b = p; for (const g of s.gesti || []) if (t >= g.t) p = g.posa === 'via' ? b : g.posa; return p; };
 
 // ---------- camera
-const sogg = (S, id) => S.sogg.find(s => s.id === id);
-export function mira(S, k, t) { const s = sogg(S, k.s); if (!s) return k.pt || [0, 1.5, 0]; const p = sPos(S, s, t); return [p[0], p[1] + sAlt(s) * (k.af ?? .8), p[2]]; }
-function base(S, t) {
-  const K = S.cam; if (K.length < 2) return K[0].p.slice(); const [i, u] = tratto(K, t), a = K[i], b = K[i + 1], T = K.map(k => k.t);
+const persona = (S, id) => S.sogg.find(s => s.id === id), sogg = (S, id) => persona(S, id) || comeSogg(S.ogg.find(o => o.id === id));
+export const bersaglio = sogg;
+// Tra uno stacco e l'altro la camera è un pezzo a sé: [posizioni del pezzo, indice della prima]
+export function pezzo(K, t) { let a = 0, b = K.length; for (let i = 1; i < K.length; i++) if (K[i].stacco) { if (K[i].t <= t + 1e-6) a = i; else { b = i; break; } } return a || b < K.length ? [K.slice(a, b), a] : [K, 0]; }
+export function mira(S, k, t) { const s = sogg(S, k.s); if (!s) return k.pt || [0, 1.5, 0]; const p = sPos(S, s, t); return [p[0], p[1] + sAlt(s, t) * (k.af ?? .8), p[2]]; }
+function base(S, t, t0 = t) {
+  const [K] = pezzo(S.cam, t0); if (K.length < 2) return K[0].p.slice(); const [i, u] = tratto(K, t), a = K[i], b = K[i + 1], T = K.map(k => k.t);
   if (Math.hypot(a.p[0] - b.p[0], a.p[1] - b.p[1], a.p[2] - b.p[2]) < .02) return a.p.slice();
-  const s = a.s && a.s === b.s && sogg(S, a.s); // stesso soggetto: si interpola la distanza da lui, così il seguito è fluido
+  const s = a.s && a.s === b.s && !(a.fermo && b.fermo) && sogg(S, a.s); // stesso soggetto: si interpola la distanza da lui, così il seguito è fluido
   const o = K.map(k => s ? sPos(S, s, k.t) : [0, 0, 0]), q = s ? sPos(S, s, t) : [0, 0, 0];
-  return [0, 1, 2].map(c => hermite(K.map((k, j) => k.p[c] - o[j][c]), T, i, u) + q[c]);
+  const D = K.map((k, j) => k.p.map((v, c) => v - o[j][c])), f = freno(D, T, i), g = freno(D, T, i + 1); return [0, 1, 2].map(c => hermite(D.map(d => d[c]), T, i, u, f, g) + q[c]);
 }
 const onda = (t, s) => Math.sin(t * 5.3 + s) * .5 + Math.sin(t * 8.9 + s * 2.3) * .3 + Math.sin(t * 2.1 + s * 3.7) * .6;
 export function cam(S, t) {
-  const K = S.cam, [i, u] = K.length > 1 ? tratto(K, t) : [0, 0], a = K[i], b = K[i + 1] || a, p = base(S, t), ua = ss(0, 1, u);
+  const [K, i0] = pezzo(S.cam, t), [i, u] = K.length > 1 ? tratto(K, t) : [0, 0], a = K[i], b = K[i + 1] || a, p = base(S, t), ua = ss(0, 1, u);
   const v = (k) => { const m = mira(S, k, t), d = [m[0] - p[0], m[1] - p[1], m[2] - p[2]], l = Math.hypot(...d) || 1; return [d[0] / l, d[1] / l, d[2] / l, l]; };
   const A = v(a), B = v(b); let d = [0, 1, 2].map(c => lerp(A[c], B[c], ua)); const l = Math.hypot(...d) || 1; d = d.map(x => x / l);
   const oa = a.off || [0, 0], ob = b.off || [0, 0]; let yaw = Math.atan2(-d[0], -d[2]) + lerp(oa[0], ob[0], ua), pit = Math.asin(cl(d[1], -1, 1)) + lerp(oa[1], ob[1], ua), roll = lerp(a.roll || 0, b.roll || 0, ua) * R;
-  const q = base(S, t + .05), vel = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, w = i ? ss(0, .5, t - a.t) : 1, X = SUPP[a.sup], Y = SUPP[(K[i - 1] || a).sup], tr = S.trem ?? 1;
+  const q = base(S, t + .05, t), vel = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, w = i ? ss(0, .5, t - a.t) : 1, X = SUPP[a.sup], Y = SUPP[(K[i - 1] || a).sup], tr = S.trem ?? 1;
   const ap = lerp(Y[4], X[4], w) * tr, ar = lerp(Y[5], X[5], w) * tr, f = lerp(Y[6], X[6], w), passo = a.sup === 'mano' ? Math.min(1, vel / 2) * w * tr : 0;
   p[0] += onda(t * f, 1) * ap; p[1] += onda(t * f, 7) * ap + Math.abs(Math.sin(t * 7.4)) * .035 * passo; p[2] += onda(t * f, 13) * ap;
   yaw += onda(t * f, 21) * ar; pit += onda(t * f, 29) * ar + Math.sin(t * 14.8) * .005 * passo; roll += onda(t * f, 37) * ar * .7 + Math.sin(t * 7.4) * .006 * passo;
-  const mm = lerp(a.mm, b.mm, ua), foc = S.fuoco || lerp(A[3], B[3], ua);
-  return { p, yaw, pit, roll, mm, sup: a.sup, i, vel, foc: Math.max(.2, foc), s: u > .5 ? b.s : a.s };
+  const mm = lerp(a.mm, b.mm, ua), fu = (k, d) => { const s = k.fu && sogg(S, k.fu); if (!s) return d; const m = sPos(S, s, t); return Math.hypot(m[0] - p[0], m[1] + sAlt(s, t) * .8 - p[1], m[2] - p[2]); }, foc = S.fuoco || lerp(fu(a, A[3]), fu(b, B[3]), ua);
+  return { p, yaw, pit, roll, mm, sup: a.sup, i: i + i0, vel, foc: Math.max(.2, foc), s: u > .5 ? b.s : a.s };
 }
 // Posizione di camera da un'intenzione: soggetto, taglio, lato, altezza, focale. La distanza esce dall'ottica.
 export function risolvi(S, k) {
   const E = AMB[S.amb], s = sogg(S, k.s) || S.sogg[0]; if (!s) return k;
-  const p = sPos(S, s, k.t), [a] = sMoto(S, s, k.t), hs = sAlt(s), T = TAGLI[k.taglio] || TAGLI.MF, af = k.taglio ? T[2] : (k.af ?? .8), my = hs * af, d = k.dist || hs * T[1] * k.mm / area(S)[1], alt = k.alt ?? my, dy = alt - my;
-  let hd = Math.abs(dy) > d * .85 ? Math.abs(dy) * .62 : Math.sqrt(d * d - dy * dy); hd = Math.max(hd, .35);
+  const p = sPos(S, s, k.t), [a] = sMoto(S, s, k.t), hs = sAlt(s, k.t), T = TAGLI[k.taglio] || TAGLI.MF, af = k.taglio ? T[2] : (k.af ?? .8), my = hs * af, d = k.dist || hs * T[1] * k.mm / area(S)[1], alt = k.alt ?? my, dy = alt - my;
+  let hd = Math.abs(dy) > d * .85 ? Math.abs(dy) * .62 : Math.sqrt(d * d - dy * dy); hd = Math.max(hd, hs < .6 ? .06 : .35);
   const g = a + (k.lato || 0) * R; let x = p[0] + Math.sin(g) * hd, z = p[2] + Math.cos(g) * hd, y = p[1] + alt;
   if (E.top) y = Math.min(y, E.top);
   if (alt < E.h) { const x2 = cl(x, -E.x, E.x); if (x2 !== x) { const dx = x2 - p[0], sg = Math.sign(Math.cos(g)) || 1; z = p[2] + sg * Math.sqrt(Math.max(hd * hd - dx * dx, .04)); x = x2; } z = cl(z, -E.z, E.z); }
   y = Math.max(y, E.g(x, z) + .15);
-  return { t: k.t, p: [x, y, z], s: s.id, af, off: [0, 0], roll: k.roll || 0, mm: k.mm, sup: k.sup };
+  return { t: k.t, p: [x, y, z], s: s.id, af, off: [0, 0], roll: k.roll || 0, mm: k.mm, sup: k.sup, ...(k.stacco && { stacco: true }), ...(k.fu && { fu: k.fu }) };
 }
 export function descrivi(S, k) { // dal punto camera alle parole
   const s = sogg(S, k.s); if (!s) return { t: k.t, sup: k.sup, mm: k.mm, alt: +k.p[1].toFixed(2) };
   const p = sPos(S, s, k.t), [a] = sMoto(S, s, k.t), m = mira(S, k, k.t), d = Math.hypot(k.p[0] - m[0], k.p[1] - m[1], k.p[2] - m[2]); let l = (Math.atan2(k.p[0] - p[0], k.p[2] - p[2]) - a) / R; l = ((l + 540) % 360) - 180;
-  const q = d * area(S)[1] / k.mm / sAlt(s); let t = 'CL'; for (const [n, v] of Object.entries(TAGLI)) if (Math.abs(Math.log(q / v[1])) < Math.abs(Math.log(q / TAGLI[t][1]))) t = n;
-  return { t: +k.t.toFixed(2), sup: k.sup, s: k.s, taglio: t, lato: Math.round(l), alt: +(k.p[1] - p[1]).toFixed(2), dist: +d.toFixed(2), mm: Math.round(k.mm) };
+  const q = d * area(S)[1] / k.mm / sAlt(s, k.t); let t = 'CL'; for (const [n, v] of Object.entries(TAGLI)) if (Math.abs(Math.log(q / v[1])) < Math.abs(Math.log(q / TAGLI[t][1]))) t = n;
+  return { t: +k.t.toFixed(2), sup: k.sup, s: k.s, taglio: t, lato: Math.round(l), alt: +(k.p[1] - p[1]).toFixed(2), dist: +d.toFixed(2), mm: Math.round(k.mm), ...(k.stacco && { stacco: true }), ...(k.fu && { fuoco: k.fu }) };
 }
 export function baseGru(S, i) {
   const E = AMB[S.amb], a = S.cam[i], b = S.cam[i + 1] || a, m = [0, 1, 2].map(c => (a.p[c] + b.p[c]) / 2); let x, z;
@@ -134,12 +148,12 @@ export function avvisi(S) {
   const E = AMB[S.amb], out = []; S.cam.forEach((a, i) => {
     const b = S.cam[i + 1]; if (!b && S.cam.length > 1) return; const t1 = b ? b.t : S.dur, X = SUPP[a.sup]; let w = ''; const G = a.sup === 'gru' && baseGru(S, i);
     for (let j = 0; j <= 12 && !w; j++) {
-      const t = lerp(a.t, t1, j / 12) - (j === 12 ? .01 : 0), p = base(S, t), q = base(S, t + .05), v = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, g = E.g(p[0], p[2]), h = p[1] - g;
+      const t = lerp(a.t, t1, j / 12) - (j === 12 ? .01 : 0), p = base(S, t), q = base(S, t + .05, t), v = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) / .05, g = E.g(p[0], p[2]), h = p[1] - g;
       if (h < .05 || (p[1] < E.h && Math.abs(p[0]) > E.x + .3)) w = 'la camera entra in un muro o nel terreno';
       else if (v > X[3] + .3) w = a.sup === 'treppiede' ? 'su treppiede la camera non può spostarsi' : `troppo veloce: ${v.toFixed(1)} m/s, il massimo è ${X[3]}`;
       else if (G) { if (Math.hypot(p[0] - G[0], p[1] - G[1] - 2, p[2] - G[2]) > 10.5) w = 'la gru non arriva così lontano'; }
       else if (h > X[2] + .1) w = `troppo in alto: ${h.toFixed(1)} m, il massimo è ${X[2]}`; else if (h < X[1] - .1) w = `troppo in basso: ${h.toFixed(1)} m, il minimo è ${X[1]}`;
-      for (const s of S.sogg) if (!w) { const c = sPos(S, s, t); if (Math.hypot(c[0] - p[0], c[2] - p[2]) < .28 && p[1] - c[1] < sAlt(s) + .1) w = `la camera attraversa ${s.nome}`; }
+      for (const s of S.sogg) if (!w) { const c = sPos(S, s, t); if (Math.hypot(c[0] - p[0], c[2] - p[2]) < .28 && p[1] - c[1] < sAlt(s, t) + .1) w = `la camera attraversa ${s.nome}`; }
     }
     if (w) out.push({ i, t: a.t, w: `${X[0]}: ${w}` });
   }); return out;
@@ -158,27 +172,34 @@ const PER = {
   camera(S, o) { S.sens = uno(o.sensore, SENS, S.sens); S.ana = vicino(o.anamorfico, [1, 1.3, 1.5, 1.8, 2], S.ana); S.T = vicino(o.T, DIAFR, S.T); S.iso = num(o.iso, 100, 6400, S.iso); S.trem = num(o.tremolio, 0, 3, S.trem); if (o.fuoco !== undefined) S.fuoco = o.fuoco === 'segui' ? 0 : num(o.fuoco, .2, 100, S.fuoco); },
   filtri(S, o) { const F = S.filtri; S.nd = num(o.nd, 0, 2.1, S.nd); F.diff = num(o.diffusione, 0, 1, F.diff); F.pola = num(o.polarizzatore, 0, 1, F.pola); F.grad = num(o.graduato, 0, 1, F.grad); F.tinta = num(o.tinta, -1, 1, F.tinta); if (o.altri && typeof o.altri === 'object') for (const [k, v] of Object.entries(o.altri)) if (Object.hasOwn(FILTRI, k)) monta(S, k, num(v, 0, 1, .6)); },
   soggetto(S, o) {
-    let s = sogg(S, o.id); if (!s) { if (S.sogg.length >= 34) throw 'troppi soggetti'; s = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.sogg, 's'), nome: 'Soggetto', colore: COLORI[S.sogg.filter(x => !x.comp).length % COLORI.length], h: 1.75, azione: 'fermo', posa: 'piedi', dir: 0, comp: false, keys: [{ t: 0, x: 0, z: 0 }] }; S.sogg.push(s); }
+    let s = persona(S, o.id); if (!s) { if (S.sogg.length >= 34) throw 'troppi soggetti'; s = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.sogg, 's'), nome: 'Soggetto', colore: COLORI[S.sogg.filter(x => !x.comp).length % COLORI.length], h: 1.75, azione: 'fermo', posa: 'piedi', dir: 0, comp: false, keys: [{ t: 0, x: 0, z: 0 }] }; S.sogg.push(s); }
     s.nome = nome(o.nome, s.nome); if (/^#[0-9a-f]{6}$/i.test(o.colore)) s.colore = o.colore; s.h = num(o.h, .8, 2.2, s.h); s.y = num(o.y, 0, 20, s.y || 0); s.azione = uno(o.azione, AZIONI, s.azione); s.posa = uno(o.posa, POSE, s.posa); s.dir = num(o.dir, -360, 360, s.dir); if (Array.isArray(o.guarda_indietro)) s.volta = o.guarda_indietro.slice(0, 2).map(v => num(v, 0, 30, 0)); if (typeof o.comparsa === 'boolean') s.comp = o.comparsa;
     let P = Array.isArray(o.percorso) ? o.percorso : o.x !== undefined || o.z !== undefined ? [{ t: 0, x: o.x ?? s.keys[0].x, z: o.z ?? s.keys[0].z }] : null;
-    if (P) { const E = AMB[S.amb]; P = P.slice(0, 12).map(k => ({ t: num(k.t, 0, S.dur, 0), x: num(k.x, -90, 90, null), z: num(k.z, -90, 90, null) })).filter(k => k.x !== null && k.z !== null).sort((a, b) => a.t - b.t).filter((k, i, L) => !i || k.t - L[i - 1].t > .05); if (E.x < 7 && !s.y) P.forEach(k => { const m = S.amb === 'trincea' ? 1.05 : E.x; k.x = cl(k.x, -m, m); k.z = cl(k.z, -E.z, E.z); }); if (!P.length) throw 'percorso non valido'; s.keys = P; }
+    if (P) { const E = AMB[S.amb]; P = P.slice(0, 12).map(k => ({ t: num(k.t, 0, S.dur, 0), x: num(k.x, -90, 90, null), z: num(k.z, -90, 90, null), ...(num(k.y, 0, 120, 0) && { y: num(k.y, 0, 120, 0) }) })).filter(k => k.x !== null && k.z !== null).sort((a, b) => a.t - b.t).filter((k, i, L) => !i || k.t - L[i - 1].t > .05); if (E.x < 7 && !s.y) P.forEach(k => { const m = S.amb === 'trincea' ? 1.05 : E.x; k.x = cl(k.x, -m, m); k.z = cl(k.z, -E.z, E.z); }); if (!P.length) throw 'percorso non valido'; s.keys = P; }
     if (s.azione !== 'fermo' && s.keys.length < 2) s.azione = 'fermo'; if (s.keys.length > 1 && s.azione === 'fermo') { if (o.percorso) s.azione = 'cammina'; else s.keys = [s.keys[0]]; }
+    if (Array.isArray(o.gesti)) { s.gesti = gesti(o.gesti, S.dur); if (!s.gesti.length) delete s.gesti; }
   },
   togli(S, o) { const n = S.sogg.length + S.ogg.length + S.luci.length; for (const L of ['sogg', 'ogg', 'luci']) S[L] = S[L].filter(x => x.id !== o.id); if (n === S.sogg.length + S.ogg.length + S.luci.length) throw 'non trovo ' + nome(o.id, '?'); if (S.rif?.p) delete S.rif.p[o.id]; for (const k of S.cam) if (k.s === o.id) { k.s = S.sogg[0]?.id; if (!k.s) k.pt = [0, 1.5, 0]; } for (const l of S.luci) if (l.s === o.id) l.s = undefined; },
-  oggetto(S, o) { let g = S.ogg.find(x => x.id === o.id); if (!g) { if (S.ogg.length >= 40) throw 'troppi oggetti'; const t = uno(o.tipo, OGG, 'volume'); g = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.ogg, 'o'), tipo: t, nome: OGG[t], x: 0, z: 0, y: 0, rot: 0, w: 1, h: 1, d: 1 }; S.ogg.push(g); } g.tipo = uno(o.tipo, OGG, g.tipo); g.nome = nome(o.nome, g.nome); g.x = num(o.x, -90, 90, g.x); g.z = num(o.z, -90, 90, g.z); g.y = num(o.y, 0, 30, g.y); g.rot = num(o.rot, -360, 360, g.rot); g.w = num(o.w, .02, 40, g.w); g.h = num(o.h, .02, 40, g.h); g.d = num(o.d, .02, 40, g.d); if (/^#[0-9a-f]{6}$/i.test(o.colore)) g.colore = o.colore; },
-  luce(S, o) { let l = S.luci.find(x => x.id === o.id); if (!l) { if (S.luci.length >= 8) throw 'al massimo 8 luci'; l = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.luci, 'l'), tipo: 'pannello', x: 2, y: 2.2, z: 2, K: 5600, pot: 50 }; S.luci.push(l); } l.tipo = uno(o.tipo, LUCI, l.tipo); l.x = num(o.x, -120, 120, l.x); l.y = num(o.y, .1, 20, l.y); l.z = num(o.z, -120, 120, l.z); l.K = num(o.K, 2000, 10000, l.K); l.pot = num(o.potenza, 0, 100, l.pot); if (sogg(S, o.s)) { l.s = o.s; delete l.m; } if (Array.isArray(o.punta) && o.punta.length === 3 && o.punta.every(Number.isFinite)) l.m = [num(o.punta[0], -120, 120, 0), num(o.punta[1], 0, 20, 1), num(o.punta[2], -120, 120, 0)]; if (/^#[0-9a-f]{6}$/i.test(o.colore)) l.colore = o.colore; },
-  inquadrature(S, o) { const L = (Array.isArray(o.posizioni) ? o.posizioni : []).slice(0, 14).map(k => chiave(S, k, null)).filter(Boolean).sort((a, b) => a.t - b.t).filter((k, i, A) => !i || k.t - A[i - 1].t > .1); if (!L.length) throw 'nessuna posizione di camera valida'; L[0].t = 0; S.cam = L; },
-  posizione(S, o) { const t = num(o.t, 0, S.dur, null); if (t === null) throw 'manca il tempo'; const i = S.cam.findIndex(k => Math.abs(k.t - t) < .15); if (o.elimina) { if (i < 0 || S.cam.length < 2) throw 'posizione non trovata'; S.cam.splice(i, 1); S.cam[0].t = 0; return; } const old = i >= 0 ? S.cam[i] : null, k = chiave(S, { ...o, t: old ? old.t : t }, old || nuova(S, t)); if (i >= 0) S.cam[i] = k; else { S.cam.push(k); S.cam.sort((a, b) => a.t - b.t); } },
+  oggetto(S, o) { let g = S.ogg.find(x => x.id === o.id); if (!g) { if (S.ogg.length >= 40) throw 'troppi oggetti'; const t = uno(o.tipo, OGG, 'volume'); g = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.ogg, 'o'), tipo: t, nome: OGG[t], x: 0, z: 0, y: 0, rot: 0, w: 1, h: 1, d: 1 }; S.ogg.push(g); } g.tipo = uno(o.tipo, OGG, g.tipo); g.nome = nome(o.nome, g.nome); g.x = num(o.x, -90, 90, g.x); g.z = num(o.z, -90, 90, g.z); g.y = num(o.y, 0, 30, g.y); g.rot = num(o.rot, -360, 360, g.rot); g.w = num(o.w, .02, 40, g.w); g.h = num(o.h, .02, 40, g.h); g.d = num(o.d, .02, 40, g.d); if (/^#[0-9a-f]{6}$/i.test(o.colore)) g.colore = o.colore; if (o.inizio !== undefined) g.t0 = num(o.inizio, 0, 30, 0);
+    if (Array.isArray(o.percorso)) { const P = o.percorso.slice(0, 12).map(k => ({ t: num(k?.t, 0, S.dur, 0), x: num(k?.x, -90, 90, g.x), z: num(k?.z, -90, 90, g.z), ...(num(k?.y, 0, 120, 0) && { y: num(k.y, 0, 120, 0) }), ...(Number.isFinite(k?.rot) && { rot: k.rot }) })).sort((a, b) => a.t - b.t).filter((k, i, L) => !i || k.t - L[i - 1].t > .05); if (P.length > 1) { g.keys = P; g.x = P[0].x; g.z = P[0].z; } else delete g.keys; } else if (o.x !== undefined || o.z !== undefined) delete g.keys; },
+  luce(S, o) { let l = S.luci.find(x => x.id === o.id); if (!l) { if (S.luci.length >= 8) throw 'al massimo 8 luci'; l = { id: o.id && /^\w{1,16}$/.test(o.id) ? String(o.id) : nid(S.luci, 'l'), tipo: 'pannello', x: 2, y: 2.2, z: 2, K: 5600, pot: 50 }; S.luci.push(l); } l.tipo = uno(o.tipo, LUCI, l.tipo); l.x = num(o.x, -120, 120, l.x); l.y = num(o.y, .1, 20, l.y); l.z = num(o.z, -120, 120, l.z); l.K = num(o.K, 2000, 10000, l.K); l.pot = num(o.potenza, 0, 100, l.pot); if (persona(S, o.s)) { l.s = o.s; delete l.m; } if (Array.isArray(o.punta) && o.punta.length === 3 && o.punta.every(Number.isFinite)) l.m = [num(o.punta[0], -120, 120, 0), num(o.punta[1], 0, 20, 1), num(o.punta[2], -120, 120, 0)]; if (/^#[0-9a-f]{6}$/i.test(o.colore)) l.colore = o.colore; },
+  inquadrature(S, o) { const L = (Array.isArray(o.posizioni) ? o.posizioni : []).slice(0, 30).map(k => chiave(S, k, null)).filter(Boolean).sort((a, b) => a.t - b.t).filter((k, i, A) => !i || k.t - A[i - 1].t > (k.stacco ? .02 : .1)); if (!L.length) throw 'nessuna posizione di camera valida'; L[0].t = 0; delete L[0].stacco; S.cam = L; },
+  posizione(S, o) { const t = num(o.t, 0, S.dur, null); if (t === null) throw 'manca il tempo'; const i = vicina(S.cam, t); if (o.elimina) { if (i < 0 || S.cam.length < 2) throw 'posizione non trovata'; S.cam.splice(i, 1); S.cam[0].t = 0; return; } const old = i >= 0 ? S.cam[i] : null, k = chiave(S, { ...o, t: old ? old.t : t }, old || nuova(S, t)); if (i >= 0) S.cam[i] = k; else { S.cam.push(k); S.cam.sort((a, b) => a.t - b.t); } },
   tutte(S, o) { S.cam = S.cam.map(k => chiave(S, { ...o, t: k.t, ...(o.alt_piu !== undefined ? { alt: descrivi(S, k).alt + num(o.alt_piu, -20, 20, 0) } : {}) }, k)); }
 };
-export function nuova(S, t) { const c = cam({ ...S, trem: 0 }, t), k = S.cam[c.i]; return { ...structuredClone(k), t, p: c.p, mm: c.mm, s: c.s ?? k.s }; }
+export function nuova(S, t) { const c = cam({ ...S, trem: 0 }, t), k = S.cam[c.i]; const { stacco, ...q } = structuredClone(k); return { ...q, t, p: c.p, mm: c.mm, s: c.s ?? k.s }; }
+/** Indice della posizione di camera al tempo t (entro 0,15 s), o -1. */
+export const vicina = (K, t) => { let j = -1, m = .15; K.forEach((k, i) => { const d = Math.abs(k.t - t); if (d < m) { m = d; j = i; } }); return j; };
+const gesti = (L, dur) => L.slice(0, 16).map(g => ({ t: num(g?.t, 0, dur, 0), posa: g?.posa === 'via' ? 'via' : uno(g?.posa, POSE, ''), d: num(g?.d, .05, 3, .25) })).filter(g => g.posa).sort((a, b) => a.t - b.t);
 function chiave(S, o, old) {
   const t = num(o.t, 0, S.dur, 0), mm = num(o.mm, 8, 300, old?.mm ?? 35), sup = uno(o.sup, SUPP, old?.sup ?? 'treppiede'), roll = num(o.rollio, -45, 45, old?.roll ?? 0), off = [old?.off?.[0] ?? 0, o.inclina === undefined ? old?.off?.[1] ?? 0 : num(o.inclina, -40, 40, 0) * R];
-  if (!S.sogg.length) return { ...(old || { p: [0, 1.6, 5], pt: [0, 1.4, 0], off: [0, 0] }), t, mm, sup, roll, off };
-  const geo = ['taglio', 'lato', 'alt', 'dist', 's'].some(c => o[c] !== undefined); if (old && !geo) return { ...old, t, mm, sup, roll, off };
-  const D = old ? descrivi(S, old) : {}, k = { t, mm, sup, roll, s: sogg(S, o.s) ? o.s : old?.s ?? S.sogg[0].id, lato: num(o.lato, -360, 360, D.lato ?? 0), alt: num(o.alt, .1, 120, old && !o.taglio ? D.alt : o.taglio && old && Math.abs(D.lato) < 999 && D.alt > 2.2 ? D.alt : undefined), taglio: uno(o.taglio, TAGLI, old ? undefined : 'MF'), dist: num(o.dist, .3, 200, undefined), af: old?.af };
+  const piu = {}; if (o.stacco ?? old?.stacco) piu.stacco = true; const fu = o.fuoco === undefined ? old?.fu : sogg(S, o.fuoco)?.id; if (fu) piu.fu = fu;
+  if (!S.sogg.length && !sogg(S, o.s ?? old?.s)) return { ...(old || { p: [0, 1.6, 5], pt: [0, 1.4, 0], off: [0, 0] }), t, mm, sup, roll, off, ...piu };
+  const geo = ['taglio', 'lato', 'alt', 'dist', 's'].some(c => o[c] !== undefined); if (old && !geo) return { ...old, t, mm, sup, roll, off, stacco: undefined, fu: undefined, ...piu };
+  const D = old ? descrivi(S, old) : {}, k = { t, mm, sup, roll, s: sogg(S, o.s) ? o.s : old?.s ?? S.sogg[0]?.id, lato: num(o.lato, -360, 360, D.lato ?? 0), alt: num(o.alt, -20, 120, old && !o.taglio ? D.alt : o.taglio && old && Math.abs(D.lato) < 999 && D.alt > 2.2 ? D.alt : undefined), taglio: uno(o.taglio, TAGLI, old ? undefined : 'MF'), dist: num(o.dist, .3, 200, undefined), af: old?.af };
   if (!k.taglio && !k.dist) { if (o.mm !== undefined) k.taglio = D.taglio; else k.dist = D.dist; }
-  return { ...risolvi(S, k), off };
+  const r = risolvi(S, k); if (Array.isArray(o.punto) && o.punto.length === 2 && o.punto.every(Number.isFinite)) { const [x, z] = o.punto.map(v => cl(v, -90, 90)); r.p = [x, AMB[S.amb].g(x, z) + num(o.alt, .05, 120, 1.5), z]; r.fermo = true; }
+  if (o.fisso) r.fermo = true; return { ...r, off, ...piu };
 }
 export function applica(S0, ops) {
   const S = structuredClone(S0), scarti = []; let n = 0; const ord = ['ambiente', 'formato', 'camera', 'filtri', 'togli', 'soggetto', 'oggetto', 'luce', 'inquadrature', 'tutte', 'posizione'];
@@ -190,7 +211,7 @@ export function applica(S0, ops) {
 // Dove punta un faro o un pannello: un punto libero [x, altezza da terra, z], oppure una persona.
 export const diretta = l => l.tipo === 'faro' || l.tipo === 'pannello';
 export function miraLuce(S, l) { if (l.m) return [l.m[0], AMB[S.amb].g(l.m[0], l.m[2]) + l.m[1], l.m[2]]; const s = S.sogg.find(q => q.id === l.s) || S.sogg[0]; if (!s) return [0, 1, 0]; const a = sPos(S, s, 0); return [a[0], a[1] + sAlt(s) * .75, a[2]]; }
-export function riassunto(S) { return { ambiente: { tipo: S.amb, ora: S.ora, meteo: S.meteo }, formato: { rapporto: S.fmt, durata: S.dur }, camera: { sensore: S.sens, anamorfico: S.ana, T: S.T, iso: S.iso, tremolio: S.trem, fuoco: S.fuoco || 'segui' }, filtri: { nd: S.nd, diffusione: S.filtri.diff, polarizzatore: S.filtri.pola, graduato: S.filtri.grad, tinta: S.filtri.tinta, altri: Object.fromEntries(montati(S)) }, soggetti: S.sogg.map(s => ({ id: s.id, nome: s.nome, h: s.h, azione: s.azione, posa: s.posa, dir: s.dir, comparsa: s.comp, colore: s.colore, percorso: s.keys })), oggetti: S.ogg, luci: S.luci.map(l => ({ ...l, potenza: l.pot })), posizioni: S.cam.map(k => descrivi(S, k)) }; }
+export function riassunto(S) { return { ambiente: { tipo: S.amb, ora: S.ora, meteo: S.meteo }, formato: { rapporto: S.fmt, durata: S.dur }, camera: { sensore: S.sens, anamorfico: S.ana, T: S.T, iso: S.iso, tremolio: S.trem, fuoco: S.fuoco || 'segui' }, filtri: { nd: S.nd, diffusione: S.filtri.diff, polarizzatore: S.filtri.pola, graduato: S.filtri.grad, tinta: S.filtri.tinta, altri: Object.fromEntries(montati(S)) }, soggetti: S.sogg.map(s => ({ id: s.id, nome: s.nome, h: s.h, azione: s.azione, posa: s.posa, dir: s.dir, comparsa: s.comp, colore: s.colore, percorso: s.keys, gesti: s.gesti })), oggetti: S.ogg, luci: S.luci.map(l => ({ ...l, potenza: l.pot })), posizioni: S.cam.map(k => descrivi(S, k)) }; }
 export function istruzioni(S, frase, t) {
   return `Sei l'assistente di regia di un set virtuale 3D. L'utente descrive in italiano una scena o una correzione. Rispondi SOLO con un oggetto JSON {"ops":[...],"nota":"..."}.
 "nota": una o due frasi brevi in italiano, chiare: cosa hai fatto e quali dettagli hai deciso tu.
@@ -201,18 +222,18 @@ Operazioni (metti solo i campi che servono):
 {"op":"formato","rapporto":"16:9"|"9:16"|"1:1"|"1.85"|"2.39","durata":3-30}
 {"op":"camera","sensore":${Object.entries(CAMERE).map(([k, v]) => `"${k}" ${v[0]}`).join(' | ')},"anamorfico":1|1.3|1.5|1.8|2,"T":1.4-22,"iso":100-6400,"tremolio":0-3 (1 normale),"fuoco":"segui" oppure metri}
 {"op":"filtri","nd":0-2.1,"diffusione":0-1,"polarizzatore":0-1,"graduato":0-1,"tinta":-1 freddo..1 caldo,"altri":{codice:forza 0-1, 0 toglie}} codici: ${Object.entries(FILTRI).map(([k, v]) => `${k} ${v[0]}`).join(', ')}
-{"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra,"guarda_indietro":[t inizio, t fine]}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s, fuga 5.5 m/s)
-{"op":"oggetto","id":"...","tipo":${Object.keys(OGG).map(k => `"${k}"`).join('|')},"nome":"...","x":m,"z":m,"y":m,"rot":gradi,"w":m,"h":m,"d":m,"colore":"#rrggbb"}  (se una cosa non è in elenco usa "volume" con nome e misure reali, e dillo nella nota; w,h,d valgono per volume, muro e cassa)
+{"op":"soggetto","id":"...","nome":"...","h":0.8-2.2,"azione":"fermo"|"cammina"|"corre","posa":${Object.keys(POSE).map(k => `"${k}"`).join('|')},"dir":gradi,"x":m,"z":m,"percorso":[{"t":s,"x":m,"z":m}],"comparsa":true|false,"colore":"#rrggbb","y":altezza da terra,"guarda_indietro":[t inizio, t fine],"gesti":[{"t":s,"posa":"..."}]}  (id nuovo = lo crea, id esistente = lo cambia; "percorso" se si muove, "x","z" se è fermo; camminata 1.4 m/s, corsa 3 m/s, fuga 5.5 m/s; "gesti" cambia la posa durante la scena, posa "via" torna a quella di base; nei punti del percorso si può mettere "y", altezza da terra, per salti, cadute e voli; azione "sposta" segue il percorso restando nella posa e guardando verso "dir": passeggeri, voli, cadute)
+{"op":"oggetto","id":"...","tipo":${Object.keys(OGG).map(k => `"${k}"`).join('|')},"nome":"...","x":m,"z":m,"y":m,"rot":gradi,"w":m,"h":m,"d":m,"colore":"#rrggbb","percorso":[{"t":s,"x":m,"z":m,"y":m}],"inizio":s}  ("percorso" se l'oggetto si muove, "inizio" per il momento dell'esplosione; se una cosa non è in elenco usa "volume" con nome e misure reali, e dillo nella nota; w,h,d valgono per volume, muro, cassa, statua, palazzo e astronave)
 {"op":"luce","id":"...","tipo":"pannello"|"faro"|"neon"|"lampada","x":m,"y":m,"z":m,"K":2000-10000,"potenza":0-100,"colore":"#rrggbb","s":"id soggetto da illuminare","punta":[x,altezza,z]}  ("punta" al posto di "s" per mirare un punto libero; massimo 8; sole e cielo ci sono già)
 {"op":"togli","id":"..."}
 {"op":"inquadrature","posizioni":[P,...]}  sostituisce tutto il movimento di camera
 {"op":"posizione", ...P}  cambia o aggiunge una sola posizione al tempo t; con "elimina":true la toglie
 {"op":"tutte", campi di P senza t}  cambia tutte le posizioni; "alt_piu":m alza (+) o abbassa (-) rispetto a ora
-P = {"t":s,"sup":${Object.keys(SUPP).map(k => `"${k}"`).join('|')},"s":"id soggetto","taglio":${Object.entries(TAGLI).map(([k, v]) => `"${k}" (${v[0].toLowerCase()})`).join('|')},"lato":0 fronte, 40 tre quarti, 90 profilo, 180 spalle (negativo = altro lato),"alt":altezza camera da terra in m,"mm":focale,"dist":m,"inclina":gradi verso l'alto rispetto al soggetto, per dare spazio a cielo o sfondo,"rollio":gradi}
+P = {"t":s,"sup":${Object.keys(SUPP).map(k => `"${k}"`).join('|')},"s":"id soggetto o oggetto da inquadrare","taglio":${Object.entries(TAGLI).map(([k, v]) => `"${k}" (${v[0].toLowerCase()})`).join('|')},"lato":0 fronte, 40 tre quarti, 90 profilo, 180 spalle (negativo = altro lato),"alt":altezza camera da terra in m,"mm":focale,"dist":m,"inclina":gradi verso l'alto rispetto al soggetto, per dare spazio a cielo o sfondo,"rollio":gradi,"punto":[x,z] se la camera deve stare in un punto preciso del set,"stacco":true se qui c'è un taglio di montaggio,"fuoco":"id" se il fuoco va su qualcun altro}
 
 Regole:
 - NON calcolare la posizione della camera: indica taglio, lato, altezza e focale, la distanza la calcola l'app.
-- "sup" vale da quella posizione fino alla successiva. Per ogni movimento servono almeno due posizioni. La prima è a t=0, l'ultima alla durata.
+- "sup" vale da quella posizione fino alla successiva. Per ogni movimento servono almeno due posizioni. Se l'utente chiede uno stacco o più inquadrature, la prima posizione della nuova inquadratura ha "stacco":true e quella prima finisce 0.05 s prima. La prima è a t=0, l'ultima alla durata.
 - Per girare intorno a un soggetto metti una posizione ogni 60-90 gradi di "lato".
 - "Più basso", "più largo" e simili si riferiscono alla camera, salvo che sia chiaro altro. "Più largo" = taglio più ampio. Una correzione di camera senza tempo vale per tutte le posizioni, o per quella vicina al cursore se l'utente dice "qui".
 - Se il testo racconta una storia o nomina un luogo, metti SEMPRE l'op "ambiente" con il tipo più vicino a dove si svolge l'azione. Se nessun tipo va bene usa il più simile e scrivi nella nota quale luogo manca. Se la storia passa per più luoghi, usa quello principale e dillo nella nota.
@@ -254,6 +275,11 @@ export const INIZIO = [
 const D = (t, taglio, lato, alt, dist, mm, rollio = 0, inclina = 0) => ({ t, sup: 'drone', s: 'uomo', taglio, lato, alt, dist, mm, rollio, inclina });
 export const SCENE = {
   trincea: ['Trincea', INIZIO],
+  uragano: ['Coppia in barca nell’uragano', [
+    { op: 'ambiente', tipo: 'barca', ora: 22, meteo: 'uragano', sole_dir: 60 }, { op: 'formato', rapporto: '2.39', durata: 8 }, { op: 'camera', sensore: 's35', T: 2.8, tremolio: 1.5 }, { op: 'filtri', tinta: -.4 },
+    { op: 'soggetto', id: 'uomo', nome: 'Uomo', h: 1.8, x: .05, z: 4.15, dir: 48, posa: 'cavo' }, { op: 'soggetto', id: 'donna', nome: 'Donna', h: 1.68, x: 1.4, z: 3.55, dir: 75, posa: 'aggrappa' },
+    { op: 'inquadrature', posizioni: [{ t: 0, s: 'uomo', sup: 'steadicam', taglio: 'PA', lato: 42, alt: 1.5, mm: 50 }, { t: 3, s: 'uomo', sup: 'steadicam', taglio: 'MF', lato: 42, alt: 1.5, mm: 50 }, { t: 5.955, s: 'uomo', sup: 'steadicam', taglio: 'MF', lato: 40, alt: 1.5, mm: 50 }, { t: 6, s: 'uomo', sup: 'mano', taglio: 'PP', lato: 30, mm: 85, stacco: true }, { t: 8, s: 'uomo', sup: 'mano', taglio: 'PP', lato: 26, mm: 85 }] }
+  ]],
   diga: ['Fuga dalla diga', [
     { op: 'ambiente', tipo: 'diga', ora: 16.6, meteo: 'sabbia', sole_dir: 60 }, { op: 'formato', rapporto: '2.39', durata: 20 }, { op: 'camera', sensore: 's35', T: 5.6, tremolio: 1 },
     { op: 'soggetto', id: 'uomo', nome: 'Uomo', colore: '#f2b632', h: 1.8, azione: 'corre', guarda_indietro: [13.6, 15], percorso: [{ t: 0, x: .4, z: -62 }, { t: 4, x: -.5, z: -41 }, { t: 8, x: .7, z: -18.5 }, { t: 11.4, x: 0, z: .5 }, { t: 16, x: -1.2, z: 25 }, { t: 20, x: 0, z: 47 }] },
