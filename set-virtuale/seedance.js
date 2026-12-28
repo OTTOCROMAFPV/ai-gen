@@ -1,11 +1,11 @@
 // Prompt per Seedance (in inglese) da usare insieme al playblast e alle immagini di personaggi e luogo. Calcolo puro, niente rete.
 import * as L from './logica.js';
+import { CAMERE, FILTRI, montati } from './corredo.js';
 const TAGLI = { CL: 'wide shot', CM: 'medium-wide shot', FI: 'full shot', PA: 'knees-up shot', MF: 'medium shot', PP: 'close-up', DT: 'extreme close-up' };
 const SUPP = { treppiede: 'locked-off tripod', mano: 'handheld, light natural shake', steadicam: 'smooth Steadicam', dolly: 'smooth dolly', gru: 'crane', car: 'camera car', drone: 'low, agile drone' };
 const POSE = { piedi: 'stands', seduto: 'sits', ginocchio: 'kneels', accovacciato: 'crouches', sdraiato: 'lies down', indica: 'stands and points', conserte: 'stands with arms crossed' };
 const OGG = { tavolo: 'table', sedia: 'chair', letto: 'bed', divano: 'sofa', porta: 'door', muro: 'low wall', auto: 'car', albero: 'tree', roccia: 'rock', lampione: 'street lamp', cassa: 'crate', volume: 'object' };
 const LUCI = { pannello: 'soft panel light', faro: 'hard spotlight', neon: 'neon tube', lampada: 'practical lamp' };
-const SENS = { s16: 'Super 16', s35: 'Super 35', ff: 'full frame', lf: 'large format', tel: 'smartphone sensor' };
 const AMB = {
   trincea: ['a First World War trench', 'wet mud walls, rough timber planks, sandbags', 'muffled distant wind, mud underfoot'],
   strada: ['a city street', 'worn asphalt, sidewalks, real building facades', 'distant traffic, city ambience'],
@@ -33,6 +33,18 @@ export function rif(S) {
 const lato = a => { a = Math.abs(a); return a < 25 ? 'from the front' : a < 65 ? 'from a front three-quarter angle' : a < 115 ? 'in profile' : a < 160 ? 'from a rear three-quarter angle' : 'from behind'; };
 const quota = a => a > 6 ? ', high above' : a > 2.6 ? ', slightly above' : a < .8 ? ', low near the ground' : '';
 const vista = (S, k) => { const d = L.descrivi(S, k); return d.taglio ? `${TAGLI[d.taglio]} ${lato(d.lato)}${quota(d.alt)}` : 'view of the location'; };
+// Da che parte arriva una luce, vista dalla camera all'inizio dell'inquadratura.
+const daDove = (c, v) => { const x = v[0] * Math.cos(c.yaw) - v[2] * Math.sin(c.yaw), z = v[0] * Math.sin(c.yaw) + v[2] * Math.cos(c.yaw), a = Math.atan2(x, z) * 57.2958, l = a < 0 ? 'left' : 'right', q = Math.abs(a); return q < 22 ? 'frontal, from the camera side' : q < 68 ? `three-quarter key from camera ${l}` : q < 112 ? `side light from camera ${l}` : q < 158 ? `rim light from behind, camera ${l}` : 'backlight from behind the subject'; };
+const sorgente = (S, l) => {
+  const c = L.cam({ ...S, trem: 0 }, 0), m = L.miraLuce(S, L.diretta(l) ? l : { s: l.s }), y = L.AMB[S.amb].g(l.x, l.z) + l.y, h = y - m[1], K = l.colore ? `${colore(l.colore)} gel` : `${l.K < 3500 ? 'warm' : l.K < 4600 ? 'warm-neutral' : l.K <= 6500 ? 'daylight' : 'cool blue'} ${Math.round(l.K / 100) * 100}K`;
+  return `${LUCI[l.tipo]}, ${K}, ${l.pot < 25 ? 'dim' : l.pot < 60 ? 'medium intensity' : 'strong'}, ${daDove(c, [l.x - m[0], 0, l.z - m[2]])}, ${h > .9 ? 'from above' : h < -.5 ? 'from below' : 'at subject height'}, ${L.diretta(l) && l.m ? `aimed at a point ${posto(S, m, 0)}, ${Math.max(0, l.m[1]).toFixed(1)} m high, ` : ''}${Math.hypot(l.x - m[0], h, l.z - m[2]).toFixed(1)} m away`;
+};
+// Dove sta un punto nell'immagine e quanto è lontano dalla camera, al tempo t.
+const posto = (S, p, t) => {
+  const c = L.cam({ ...S, trem: 0 }, t), x = p[0] - c.p[0], z = p[2] - c.p[2], f = -(x * Math.sin(c.yaw) + z * Math.cos(c.yaw)), l = x * Math.cos(c.yaw) - z * Math.sin(c.yaw), m = Math.hypot(x, z).toFixed(1), u = f > .05 ? l / f / Math.tan(L.hfov(S, c.mm) * Math.PI / 360) : 9;
+  return f <= .05 ? `behind the camera, ${m} m away` : `${u < -1 ? 'off frame left' : u < -.3 ? 'frame left' : u < .3 ? 'center frame' : u <= 1 ? 'frame right' : 'off frame right'}, ${m} m from camera`;
+};
+const verso = (S, p, dir, t) => { const c = L.cam({ ...S, trem: 0 }, t), a = Math.atan2(c.p[0] - p[0], c.p[2] - p[2]), d = ((dir - a) * 57.2958 % 360 + 540) % 360 - 180, q = Math.abs(d); return q < 20 ? 'facing the camera' : q > 160 ? 'back to the camera' : `turned ${Math.round(q / 5) * 5}° to camera ${d > 0 ? 'right' : 'left'}`; };
 const s1 = t => t.toFixed(1);
 const elenca = a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1);
 
@@ -63,6 +75,8 @@ export function prompt(S, o = {}) {
   mondo.push(frase(`Location: ${R.luogo.descr || A[0]}${TL.length ? '' : `; ${A[1]}`}`));
   if (R.descr) mondo.push(frase(R.descr));
 
+  const occhi = (s, t) => { const p = L.sPos(S, s, t); return `${posto(S, p, t)}, ${verso(S, p, L.sMoto(S, s, t)[0], t)}`; }, blocchi = chi.map(c => { const a = occhi(c.s, 0), b = occhi(c.s, S.dur), n = Math.round(c.s.h * 100); return `${c.C} (${n} cm tall): ${a === b ? a : `starts ${a}; ends ${b}`}.`; });
+  for (const g of S.ogg.slice(0, 12)) { const n = testo(g.nome, 28), b = n && n !== L.OGG[g.tipo] ? `"${n}"` : OGG[g.tipo], rot = Math.round(((g.rot || 0) % 360 + 360) % 360), mis = ['volume', 'cassa', 'muro', 'roccia'].includes(g.tipo) ? `, ${[g.w, g.h, g.d].map(v => (+v || 1).toFixed(1)).join(' x ')} m` : ''; blocchi.push(`${b[0].toUpperCase() + b.slice(1)}${mis}: ${posto(S, [g.x, 0, g.z], 0)}${rot ? `, rotated ${rot}°` : ''}${g.y > .05 ? `, raised ${g.y.toFixed(1)} m` : ''}.`); }
   const K = S.cam, tempi = [0]; for (const k of K) if (k.t - tempi.at(-1) >= 2.4 && S.dur - k.t >= 1.5) tempi.push(k.t); tempi.push(S.dur);
   const vicina = t => K.reduce((a, b) => Math.abs(b.t - t) < Math.abs(a.t - t) ? b : a), scena = tempi.slice(0, -1).map((a, i) => {
     const b = tempi[i + 1], ka = vicina(a), kb = vicina(b), va = vista(S, ka), vb = vista(S, kb), c = di(ka.s) || chi[0], out = [va === vb ? `${va[0].toUpperCase()}${va.slice(1)}.` : `Opens as ${/^e/.test(va) ? 'an' : 'a'} ${va}; ends as ${/^e/.test(vb) ? 'an' : 'a'} ${vb}.`];
@@ -75,20 +89,27 @@ export function prompt(S, o = {}) {
   const altri = chi.filter(c => !K.some(k => k.s === c.s.id) && chi.length > 1).map(c => `${c.C} ${fa(c.s, S.dur / 2)} throughout, as in @Video1.`);
 
   const mm = K.map(k => Math.round(k.mm)), a = Math.min(...mm), b = Math.max(...mm), sup = [...new Set(K.map(k => SUPP[k.sup]))];
-  const camera = `One continuous take, no cuts. Camera path, speed, height and framing follow @Video1 frame by frame. Feel: ${sup.join(', then ')}. Lens: ${a === b ? a : `${a}–${b}`}mm on ${SENS[S.sens]}${S.ana > 1 ? ', anamorphic, oval bokeh and horizontal flares' : ''}; ${S.T <= 2.8 ? 'shallow' : S.T < 5.6 ? 'moderate' : 'deep'} depth of field.`;
+  const M = CAMERE[S.sens], ora0 = L.descrivi(S, K[0]), oraN = L.descrivi(S, K.at(-1)), T1 = v => v.toFixed(1), tl = t => { const q = Math.round(L.cam({ ...S, trem: 0 }, t).pit * 57.2958); return Math.abs(q) < 3 ? ', level' : `, tilted ${q > 0 ? 'up' : 'down'} ${Math.abs(q)}°`; }, sta = d => `${d.dist ? `${T1(d.dist)} m from the subject, ` : ''}lens ${T1(Math.max(.1, d.alt))} m above the ground${tl(d === ora0 ? 0 : S.dur)}`, pa = sta(ora0), pb = sta(oraN), st = L.stop(S) - (S.base ?? L.stop(S)), rol = Math.max(...K.map(k => Math.abs(k.roll || 0)));
+  const camera = [
+    'One continuous take, no cuts. Camera path, speed, height and framing follow @Video1 frame by frame.', `Shot on ${M[4]}.`, `Lens: ${a === b ? a : `${a}–${b}`}mm at T${S.T}${S.ana > 1 ? `, ${S.ana}x anamorphic, oval bokeh and horizontal flares` : ', spherical'}; ${S.T <= 2.8 ? 'shallow' : S.T < 5.6 ? 'moderate' : 'deep'} depth of field, ${S.fuoco ? `focus fixed at ${T1(S.fuoco)} m` : 'focus follows the subject'}.`,
+    pa === pb ? `Camera position: ${pa}.` : `Camera starts ${pa}; ends ${pb}.`, `Movement: ${sup.join(', then ')}${S.trem > 1.4 ? ', with pronounced shake' : S.trem < .3 ? ', perfectly steady' : ''}${rol >= 4 ? `, tilted horizon up to ${Math.round(rol)}°` : ''}.`,
+    `ISO ${S.iso}${S.iso >= 3200 ? ', visible noise in the shadows' : ''}${S.nd ? `, ND ${S.nd.toFixed(1)}` : ''}, ${S.fps} fps${Math.abs(st) >= .4 ? `, ${st > 0 ? 'over' : 'under'}exposed by ${T1(Math.abs(st))} stops` : ''}.${S.fmt === '1.85' ? ' Composed for 1.85:1.' : S.fmt === '2.39' ? ' Composed for 2.39:1 widescreen.' : ''}`
+  ].join(' ');
   const h = S.ora, ora = h < 5 || h >= 20.5 ? 'Night' : h < 7 ? 'Dawn, low cool light' : h < 10 ? 'Morning light' : h < 15 ? 'Midday, high sun' : h < 17.5 ? 'Late afternoon, low warm sun' : 'Sunset into dusk', F = S.filtri;
   const luce = [ora + (S.amb === 'stanza' || S.amb === 'studio' ? ', interior' : ', ' + METEO[S.meteo])];
-  if (S.luci.length) luce.push('Extra sources: ' + elenca(S.luci.map(l => `${l.K < 4000 ? 'warm' : l.K > 6500 ? 'cool' : 'neutral'} ${LUCI[l.tipo]}${l.colore ? ` (${colore(l.colore)})` : ''}`)));
-  if (F.diff >= .2) luce.push('Soft diffusion, gentle glow on highlights'); if (F.tinta >= .2) luce.push('Warm grade'); if (F.tinta <= -.2) luce.push('Cool grade'); if (F.pola >= .3) luce.push('Polarized look: fewer reflections, deeper sky'); if (F.grad >= .3) luce.push('Slightly darkened sky');
+  if (S.amb !== 'stanza' && S.amb !== 'studio' && (S.meteo === 'sereno' || S.meteo === 'sabbia')) { const az = ((h - 6) / 12 * 180 - 90 + S.soleDir) * Math.PI / 180, notte = ora === 'Night'; luce.push(`${notte ? 'Moonlight' : 'Sunlight'}: ${daDove(L.cam({ ...S, trem: 0 }, 0), [Math.sin(az), 0, Math.cos(az)])}`); }
+  if (S.luci.length) luce.push(...S.luci.map((l, i) => `Light ${i + 1}: ${sorgente(S, l)}`));
+  const quanto = v => v < .35 ? 'subtle ' : v > .8 ? 'strong ' : '', fil = []; if (F.diff >= .05) fil.push(quanto(F.diff) + 'soft diffusion, gentle glow on highlights'); if (F.pola >= .05) fil.push(quanto(F.pola) + 'polarizer, fewer reflections and deeper sky'); if (F.grad >= .05) fil.push(quanto(F.grad) + 'graduated ND, darkened sky'); if (Math.abs(F.tinta) >= .05) fil.push(`${quanto(Math.abs(F.tinta))}${F.tinta > 0 ? 'warm' : 'cool'} color grade`);
+  for (const [k, v] of montati(S)) fil.push(quanto(v) + FILTRI[k][2]);
   luce.push('Photoreal live-action film image, light rebuilt from scratch, real skin, fabric and surface texture, fine grain');
   const audio = [A[2]]; if (S.meteo === 'pioggia') audio.push('rain'); if (S.meteo === 'sabbia') audio.push('deep roar of the approaching sandstorm'); if (o.crollo) audio.push('cracking concrete and heavy rumbling collapse'); if (P.some(s => s.azione === 'corre')) audio.push('running footsteps and hard breathing'); else if (P.some(s => s.azione === 'cammina')) audio.push('footsteps');
 
   const B = (t, l) => `${t}\n${[].concat(l).join('\n')}`;
   return { carica, avvisi, durata: dur, rapporto: RATIO[S.fmt], testo: [
     `Generate a new ${dur}-second ${RATIO[S.fmt]} photoreal live-action shot. Use @Video1 only as a motion and camera reference.`,
-    B('WHAT THE PREVIS STANDS FOR', mappa), B('REFERENCES', rifer), B('SUBJECT AND WORLD', mondo), B('TIMELINE', [...scena, ...altri]), B('CAMERA', camera), B('LIGHT AND LOOK', luce.join('. ') + '.'),
+    B('WHAT THE PREVIS STANDS FOR', mappa), B('REFERENCES', rifer), B('SUBJECT AND WORLD', mondo), ...(blocchi.length ? [B('POSITIONS', blocchi)] : []), B('TIMELINE', [...scena, ...altri]), B('CAMERA', camera), B('LIGHT AND LOOK', luce.join('. ') + '.'), ...(fil.length ? [B('FILTERS AND COLOR', fil.map(x => '- ' + x[0].toUpperCase() + x.slice(1) + '.'))] : []),
     B('MOVEMENT', 'Keep the action and timing of @Video1, performed by real bodies: natural weight, foot contact, breathing, moving cloth and hair. Do not copy stiff mannequin limbs.'),
     B('AUDIO', `${audio.join(', ')}. No music, no dialogue.`.replace(/^./, c => c.toUpperCase())),
-    B('CONSTRAINTS', `${P.length ? `Exactly ${P.length} main character${P.length > 1 ? 's' : ''}${extra ? ` plus ${extra} extra${extra > 1 ? 's' : ''}` : ', nobody else'}. Stable identity from first to last frame. ` : extra ? '' : 'No people. '}Full color and real materials everywhere: no gray clay, no mannequins. Stable textures. No text, no watermark.`)
+    B('CONSTRAINTS', `${P.length ? `Exactly ${P.length} main character${P.length > 1 ? 's' : ''}${extra ? ` plus ${extra} extra${extra > 1 ? 's' : ''}` : ', nobody else'}. Stable identity from first to last frame. ` : extra ? '' : 'No people. '}${montati(S).some(([k]) => FILTRI[k][1] === 'Bianco e nero') ? 'Black and white image, real materials' : 'Full color and real materials'} everywhere: no gray clay, no mannequins. Stable textures. No text, no watermark.`)
   ].join('\n\n') };
 }
